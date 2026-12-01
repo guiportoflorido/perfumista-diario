@@ -135,7 +135,7 @@ MAPA = [
  {"n":"Energetically New York","casa":"Zara","arq":"Marceneiro","t":"B","td":"N","p":2,"d":1,"a":1,"b":4,"c":1,"r":0.2,"u":0},   # 12/nov/2026: camada custo — estimativa do Claude
  {"n":"Fashionably London Elixir","casa":"Zara","arq":"Rosal","t":"A","td":"N","p":3,"d":1,"a":2,"b":5,"c":1,"r":0.3,"u":0},   # 12/nov/2026: camada custo — estimativa do Claude
  {"n":"Sunrise on the Red Sand Dunes Intense","casa":"Zara","arq":"Mediterrâneo","t":"B","td":"C","p":2,"d":1,"a":0,"b":3,"c":1,"r":0.0,"u":0},   # 12/nov/2026: camada custo — estimativa do Claude
- {"n":"Conception","casa":"Al Haramain","arq":"Monge","t":"B","td":"N","p":3,"d":1,"a":2,"b":5,"c":1,"r":0.3,"u":0},   # 12/nov/2026: camada custo — estimativa do Claude
+ {"n":"Conception","casa":"Al Haramain","arq":"Minimalista","t":"B","td":"N","p":3,"d":1,"a":2,"b":5,"c":1,"r":0.3,"u":0},   # 12/nov/2026: camada custo — estimativa do Claude
  {"n":"Clash Extreme","casa":"O Boticário","arq":"Barbeiro","t":"B","td":"C","p":3,"d":1,"a":0,"b":3,"c":1,"r":-0.2,"u":0},   # 12/nov/2026: camada custo — estimativa do Claude
  {"n":"Dynasty","casa":"Lattafa","arq":"Botânico","t":"A","td":"N","p":3,"d":1,"a":1,"b":4,"c":1,"r":0.1,"u":0},   # 12/nov/2026: camada custo — estimativa do Claude
 ]
