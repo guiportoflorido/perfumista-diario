@@ -10,7 +10,7 @@ export const COLS_COLECAO = ["Ativo", "Casa", "Perfume", "Camada", "Tier", "Arqu
 export const FAIXAS_COD = ["MQ", "Q", "A", "F", "Fr", "MF"];
 const FAIXA_LIM = [[32, 38], [27, 32], [22, 27], [17, 22], [12, 17], [6, 12]];   // (lo, hi) °C, como spec/frascos_v9.py
 const EMOJI = ["🔴", "🟠", "🟡", "🔵", "🟣", "⚫"];
-const CAMADAS = { Grade: "grade", Custo: "custo", Decant: "grade" };
+const CAMADAS = { Grade: "grade", Custo: "custo", Decant: "grade", Bia: "bia" };   // Bia: frasco dela — só Coleção, roda e mapa
 
 const num = v => { const n = Number(String(v ?? "").trim().replace(",", ".")); return String(v ?? "").trim() === "" || !Number.isFinite(n) ? null : n; };
 const ehExtrait = conc => /extrait|parfum|absolu|intensivo/i.test(conc);
@@ -57,7 +57,7 @@ export function deLinhasColecao(linhas, { janelas = new Map() } = {}) {
     const peso = num(v(r, "Peso")), doc = num(v(r, "Doçura")), sprays = num(v(r, "Sprays-base")), chuva = num(v(r, "Chuva")) ?? 0;
     const hot = FAIXAS_COD.indexOf(v(r, "Faixa mais quente")), cold = FAIXAS_COD.indexOf(v(r, "Faixa mais fria"));
     const apt = lerAptidao(v(r, "Aptidão"));
-    if (!camada) return falha("Camada tem de ser Grade, Custo ou Decant");
+    if (!camada) return falha("Camada tem de ser Grade, Custo, Decant ou Bia");
     if (!"SABCD".includes(tier) || tier.length !== 1) return falha("Tier tem de ser S, A, B, C ou D");
     if (!arq) return falha("falta o Arquétipo");
     if (!["C", "S", "N"].includes(td)) return falha("Td tem de ser C, S ou N");

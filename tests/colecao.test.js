@@ -38,3 +38,28 @@ test("Roda: camada custo em círculos pontilhados no anel próprio do arquétipo
   const t = telaRoda({ ...base, ver: "custo" });
   assert.match(t, /data-roda-ver="custo" aria-selected="true">Só custo \(1\)/);
 });
+
+test("Camada Bia: aba Coleção aceita “Bia”; lista com selo e filtro próprio; roda e mapa só na opção Bia", async () => {
+  const { deLinhasColecao, COLS_COLECAO } = await import("../app/colecao.js");
+  const linha = { Ativo: "Sim", Casa: "PdM", Perfume: "Delina", Camada: "Bia", Tier: "B", "Arquétipo": "Rosal", "Concentração": "EDP", Eixo: "F", "Doçura": "2",
+    Peso: "3", Td: "N", "Faixa mais quente": "A", "Faixa mais fria": "Fr", "Aptidão": "Lazer 2", "Sprays-base": "3", Chuva: "0" };
+  const r = deLinhasColecao([COLS_COLECAO, COLS_COLECAO.map(c => linha[c] ?? "")]);
+  assert.deepEqual(r.avisos, []); assert.equal(r.frascos[0].camada, "bia");
+  const bia = { ...r.frascos[0] }, todos = [...frascos, bia];
+  assert.equal(camadaDe(bia), "bia");
+  const ctxB = f => ({ ...ctx(f), frascos: todos });
+  assert.match(telaColecao(ctxB({})), /Delina <span class="selo"[^>]*>Bia<\/span>/);
+  assert.match(telaColecao(ctxB({})), /fora da grade 1 · Bia 1\)/);
+  assert.deepEqual(nomes(telaColecao(ctxB({ camada: "bia" }))), ["Delina"]);
+  const { rodaSVG, telaRoda } = await import("../app/roda.js");
+  const base = { frascos: todos, arquetipos: [{ nome: "Monge", cor: "#123" }, { nome: "Rosal", cor: "#456" }], gaps: [], verGaps: false, usosPor: new Map() };
+  const pontos = h => [...h.matchAll(/data-fr="([^"]+)"/g)].map(m => m[1]).sort();
+  assert.deepEqual(pontos(rodaSVG(base)), ["Custo A", "Grade S"]);   // “Grade e custo” sem a Bia
+  assert.deepEqual(pontos(rodaSVG({ ...base, ver: "bia" })), ["Delina"]);
+  const t = telaRoda(base);
+  assert.match(t, />Grade e custo</); assert.match(t, />Bia \(1\)</); assert.doesNotMatch(t, /Grade, custo e Bia/);
+  const { telaMapa } = await import("../app/mapa.js");
+  const mb = telaMapa({ frascos: todos.map(f => ({ ideal: 20, chuva: 0, ...f })), ver: "bia" });
+  assert.deepEqual([...mb.matchAll(/data-ficha="([^"]+)"/g)].map(m => m[1]), ["Delina"]);
+  assert.match(mb, /data-mapa-ver="bia" aria-selected="true">Bia \(1\)/);
+});
