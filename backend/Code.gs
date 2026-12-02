@@ -381,7 +381,8 @@ function nomesDaColecao_() {
 }
 
 /** Mudança de Tier/Posse feita pelo app reflete na aba Coleção (se o frasco estiver lá): Tier igual; Posse “Frasco Gui”
- *  → Ativo Sim, outra posse → Ativo Não (decants da aba Coleção não mudam de Ativo pela posse). */
+ *  ou “Frasco Bia” → Ativo Sim (Bia muda a Camada para Bia; de volta ao Gui, Bia vira Grade), outra posse → Ativo Não
+ *  (decants da aba Coleção não mudam de Ativo pela posse). */
 function sincronizarColecao_(ss, casa, nomes, campos) {
   var aba = ss.getSheetByName(ABA_COLECAO);
   if (!aba) return;
@@ -391,7 +392,13 @@ function sincronizarColecao_(ss, casa, nomes, campos) {
   for (var i = 1; i < vals.length; i++) {
     if (chaves.indexOf(chave_(vals[i][iC], vals[i][iP])) === -1) continue;
     if (campos.Tier !== undefined && iT >= 0) aba.getRange(i + 1, iT + 1).setValue(String(campos.Tier));
-    if (campos.Posse !== undefined && iA >= 0 && vals[i][iCam] !== 'Decant') aba.getRange(i + 1, iA + 1).setValue(String(campos.Posse) === 'Frasco Gui' ? 'Sim' : 'Não');
+    if (campos.Posse !== undefined && iA >= 0 && vals[i][iCam] !== 'Decant') {
+      var posse = String(campos.Posse), deles = posse === 'Frasco Gui' || posse === 'Frasco Bia';
+      aba.getRange(i + 1, iA + 1).setValue(deles ? 'Sim' : 'Não');
+      // passou para a Bia → Camada Bia; voltou para o Gui → Grade (Custo continua Custo)
+      if (iCam >= 0 && posse === 'Frasco Bia') aba.getRange(i + 1, iCam + 1).setValue('Bia');
+      if (iCam >= 0 && posse === 'Frasco Gui' && vals[i][iCam] === 'Bia') aba.getRange(i + 1, iCam + 1).setValue('Grade');
+    }
     if (iAt >= 0) aba.getRange(i + 1, iAt + 1).setNumberFormat('@').setValue(hoje_());
   }
 }

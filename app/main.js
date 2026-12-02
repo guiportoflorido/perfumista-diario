@@ -25,14 +25,14 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.63";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
-const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
+export const APP_VERSAO = "5.64";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
   filtro: ler("filtro", {}), pbFaixa: null, arquetipos: [], gaps: [], sub: carregarSub(), exp: ler("exp", "tudo"), sim: null, verGaps: false,
   mercadoBase: null, mercadoErro: null, mf: ler("mf", {}), mfLimite: 60, mercadoBaixado: false, criandoMercado: false, salvandoMercado: false,
   mdPer: ler("mdPer", "tudo"),   // mandala da aba Análises: tudo | M (Dia) | N (Noite)
-  pbFonte: ler("pbFonte", "gerado"), mapaVista: ler("mapaVista", "td"), mapaRot: ler("mapaRot", "todos"),
+  pbFonte: ler("pbFonte", "gerado"), mapaVista: ler("mapaVista", "td"), mapaVer: ler("mapaVer", "tudo"), mapaRot: ler("mapaRot", "todos"),
   rodaVer: ler("rodaVer", ler("rodaCusto", true) ? "tudo" : "grade"),   // migra o antigo liga/desliga da camada custo
   am: ler("am", {}), amBaixando: false, amBaixadas: false, amErro: null };
 const ajSpray = () => ler("sprays_ajuste", { ativo: false, geral: 0, por: {} });
@@ -119,9 +119,10 @@ function baseColecao() {
 function aplicarPlanilha() {
   baseColecao();
   const r = aplicarTiers(S.frascos, planilha().tiers, { decantes: decantesEmMaos() });
+  const semBia = fs => fs.filter(f => f.camada !== "bia");
   // playbook: com a aba Coleção, gerado da coleção ativa (regras do v60); senão (ou se ele escolher) o oficial da cadeia
   if (S.playbookOficial) {
-    S.playbookGerado = S.colecaoAba?.n ? gerarPlaybook(r.frascos, S.fichas, S.playbookOficial) : null;
+    S.playbookGerado = S.colecaoAba?.n ? gerarPlaybook(semBia(r.frascos), S.fichas, S.playbookOficial) : null;
     S.playbook = S.playbookGerado && S.pbFonte !== "oficial" ? S.playbookGerado : S.playbookOficial;
     S.janelas = janelasPorFrasco(S.playbook);
     if (S.colecaoAba?.n) {
@@ -129,7 +130,9 @@ function aplicarPlanilha() {
       S.frascos = S.frascos.map(comJan); r.frascos = r.frascos.map(comJan);
     }
   }
-  const m = aplicarMedicoes(r.frascos, historico(), opcoesMedicoes());
+  // frascos da Bia: só Coleção (lista, roda e mapa) — fora do motor, playbook, duelo, ranking e estatísticas
+  S.frascosBia = r.frascos.filter(f => f.camada === "bia");
+  const m = aplicarMedicoes(r.frascos.filter(f => f.camada !== "bia"), historico(), opcoesMedicoes());
   S.frascosAtivos = m.frascos; S.medidos = m.medidos; S.avisosTiers = r.aplicado ? r.avisos : null;
 }
 const historico = () => diarioUnificado(planilha().diario, fila());
@@ -509,9 +512,10 @@ function fontePlaybookHTML() {
 
 function telaColecaoTudo(ctx) {
   lerAmostras();
+  ctx = { ...ctx, frascos: [...ctx.frascos, ...(S.frascosBia || [])] };   // Bia entra na Coleção (lista, roda e mapa)
   let corpo;
   if (S.sub.colecao === "lista") corpo = telaColecao(ctx);
-  else if (S.sub.colecao === "mapa") corpo = telaMapa({ frascos: ctx.frascos, arquetipos: S.arquetipos, vista: S.mapaVista, rotulos: S.mapaRot,
+  else if (S.sub.colecao === "mapa") corpo = telaMapa({ frascos: ctx.frascos, arquetipos: S.arquetipos, vista: S.mapaVista, rotulos: S.mapaRot, ver: S.mapaVer,
     hoje: { T: S.clima?.faixaDia?.T ?? S.clima?.Tmax?.v, Td: S.clima?.Td?.v } });
   else {
     const usosPor = new Map([...contagens(ctx.hist, ctx.frascos, ctx.hoje, { todos: true }).por.values()].map(c => [c.f.nome, c.n30]));
@@ -1237,6 +1241,7 @@ document.addEventListener("click", async e => {
   if (b.dataset.extra) { const v = b.dataset.extra; mudarDia(d => { d.extras = d.extras.includes(v) ? d.extras.filter(x => x !== v) : [...d.extras, v]; }); return; }
   if (b.dataset.mdPer) { S.mdPer = b.dataset.mdPer; gravar("mdPer", S.mdPer); render(); return; }
   if (b.dataset.pbFonte) { S.pbFonte = b.dataset.pbFonte; gravar("pbFonte", S.pbFonte); aplicarPlanilha(); recalcular(); return; }
+  if (b.dataset.mapaVer) { S.mapaVer = b.dataset.mapaVer; gravar("mapaVer", S.mapaVer); render(); return; }
   if (b.dataset.mapaVista) { S.mapaVista = b.dataset.mapaVista; gravar("mapaVista", S.mapaVista); render(); return; }
   if (b.dataset.mapaRot) { S.mapaRot = b.dataset.mapaRot; gravar("mapaRot", S.mapaRot); render(); return; }
   if (b.dataset.rodaVer) { S.rodaVer = b.dataset.rodaVer; gravar("rodaVer", S.rodaVer); render(); return; }
@@ -1397,15 +1402,15 @@ function previaRoda(g) {
   if (R.ativo === g) return;
   R.ativo?.classList.remove("ativo"); R.ativo = g; g.classList.add("ativo");
   $("#roda")?.classList.add("focando");
-  const nome = g.dataset.fr, f = S.frascosAtivos.find(x => x.nome === nome), fi = S.fichas[nome];
+  const nome = g.dataset.fr, f = S.frascosAtivos.find(x => x.nome === nome) || S.frascosBia?.find(x => x.nome === nome), fi = S.fichas[nome];
   if (!f) return;
-  const k = contagens(historico(), S.frascosAtivos, hojeISO(), { todos: true }).por.get(nome);
+  const k = contagens(historico(), [...S.frascosAtivos, ...(S.frascosBia || [])], hojeISO(), { todos: true }).por.get(nome);
   const quando = k?.dias == null ? "sem registro" : k.dias === 0 ? "hoje" : k.dias === 1 ? "ontem" : `há ${k.dias} d`;
   box.innerHTML = `<button class="prev-in" data-ficha="${esc(nome)}">
     ${(() => { const ft = fotoMini(doMercado(f.casa, nome), "prev-foto");   // foto do perfume no lugar do ícone do arquétipo, se houver
       return `<span class="prev-ic${ft ? " com-foto" : ""}">${ft || arqIcone(f.arquetipo, 30)}</span>`; })()}
     <span class="prev-tx"><b>${esc(nome)}</b>${tierHTML(f.tier)}<span class="nota">${esc(f.casa)} · ${esc(f.arquetipo)}</span>
-      <span class="prev-meta">${k?.n30 || 0} uso${k?.n30 === 1 ? "" : "s"} em 30 d · último ${quando} · ${f.camada === "custo" ? "camada custo (academia/corrida)" : f.decant ? "decant de 10 ml" : f.janelas == null ? "sem janelas ainda" : `${f.janelas} janelas`}</span>
+      <span class="prev-meta">${k?.n30 || 0} uso${k?.n30 === 1 ? "" : "s"} em 30 d · último ${quando} · ${f.camada === "custo" ? "camada custo (academia/corrida)" : f.camada === "bia" ? "frasco da Bia" : f.decant ? "decant de 10 ml" : f.janelas == null ? "sem janelas ainda" : `${f.janelas} janelas`}</span>
       ${fi?.perfil ? `<span class="prev-perfil">${esc(fi.perfil)}</span>` : ""}</span>
     <span class="prev-abrir">Abrir ›</span></button>`;
   box.hidden = false;

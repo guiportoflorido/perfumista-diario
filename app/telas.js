@@ -9,9 +9,9 @@ import { dadosMandala, blocoMandala, dadosTermometro, blocoTermometro, dadosRio,
 
 const TIERS = ["S", "A", "B", "C"];
 export const FILTROS_COL = ["q", "tier", "eixo", "arq", "faixa", "oc", "casa", "am", "camada"];
-// camada do frasco: grade (playbook), custo (só academia/corrida) ou fora da grade (tier D)
-export const camadaDe = f => (f.camada === "custo" ? "custo" : f.tier === "D" ? "fora" : "grade");
-const CAMADAS = [["", "Todas"], ["grade", "Grade"], ["custo", "Camada custo"], ["fora", "Fora da grade (D)"]];
+// camada do frasco: grade (playbook), custo (só academia/corrida), fora da grade (tier D) ou Bia (frasco dela: só Coleção, roda e mapa)
+export const camadaDe = f => (f.camada === "bia" ? "bia" : f.camada === "custo" ? "custo" : f.tier === "D" ? "fora" : "grade");
+const CAMADAS = [["", "Todas"], ["grade", "Grade"], ["custo", "Camada custo"], ["fora", "Fora da grade (D)"], ["bia", "Bia"]];
 const TIERS_ORD = ["S", "A", "B", "C", "D"];
 const EIXOS = { P: "P · seco-mineral", S: "S · ambarado-doce", F: "F · fora do eixo" };
 const opt = (v, rot, atual) => `<option value="${esc(v)}" ${String(atual) === String(v) ? "selected" : ""}>${esc(rot)}</option>`;
@@ -65,13 +65,13 @@ export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqT
       <label>Ocasião<select id="col-oc">${opt("", "Todas", filtro.oc)}${OCAS_TODAS.map(o => opt(o, ROT_OC[o], filtro.oc)).join("")}</select></label>
       ${amostras ? `<label>Amostra<select id="col-am">${OPC_AMOSTRA.map(([v, r]) => opt(v, r, filtro.am)).join("")}</select></label>` : ""}
     </div>
-    <p class="nota">${linhas.length} de ${frascos.length} frascos (grade ${nCam("grade")} · custo ${nCam("custo")} · fora da grade ${nCam("fora")})${recorte ? " com janela no playbook nesse recorte" : ""} · ${TIERS_ORD.map(t => `${t} ${frascos.filter(f => f.tier === t).length}`).join(" · ")}.${temFiltro(filtro, FILTROS_COL) ? ` <button class="btn sec peq" data-acao="col-limpar">Limpar filtros</button>` : ""}</p>
+    <p class="nota">${linhas.length} de ${frascos.length} frascos (grade ${nCam("grade")} · custo ${nCam("custo")} · fora da grade ${nCam("fora")}${nCam("bia") ? ` · Bia ${nCam("bia")}` : ""})${recorte ? " com janela no playbook nesse recorte" : ""} · ${TIERS_ORD.map(t => `${t} ${frascos.filter(f => f.tier === t).length}`).join(" · ")}.${temFiltro(filtro, FILTROS_COL) ? ` <button class="btn sec peq" data-acao="col-limpar">Limpar filtros</button>` : ""}</p>
   </div>
   ${linhas.length ? `${painelOrd(ords, COLS_COL, "col")}<div class="tabelao" role="region" aria-label="Tabela da coleção" tabindex="0"><table class="t-colecao">
     <thead><tr><th class="c-n" scope="col">#</th>${COLS_COL.map(th).join("")}</tr></thead>
     <tbody>${linhas.map(({ f, k, e }, i) => `<tr data-ficha="${esc(f.nome)}" tabindex="0">
       <td class="c-n">${i + 1}</td>
-      <td class="c-nome">${esc(f.nome)}${camadaDe(f) === "fora" ? ` <span class="selo aviso" title="Fora da grade">fora</span>` : ""}${f.decant ? ` <span class="selo" title="Decant de 10 ml: conta como coleção enquanto estiver na aba Amostras">decant</span>` : ""}</td>
+      <td class="c-nome">${esc(f.nome)}${camadaDe(f) === "fora" ? ` <span class="selo aviso" title="Fora da grade">fora</span>` : ""}${camadaDe(f) === "bia" ? ` <span class="selo" title="Frasco da Bia: fica fora do playbook, duelo e ranking">Bia</span>` : ""}${f.decant ? ` <span class="selo" title="Decant de 10 ml: conta como coleção enquanto estiver na aba Amostras">decant</span>` : ""}</td>
       <td class="cc-casa">${esc(f.casa)}</td>
       <td class="c-tier">${tierHTML(f.tier)}</td>
       <td class="cc-arquetipo">${arqTag(f.arquetipo)}</td>
