@@ -19,7 +19,8 @@ function fonte(p) {
   const url = fotoSegura(v);
   if (url) return `src="${esc(url)}"`;
   if (!p.casa || !p.nome) return "";
-  return `data-foto-planilha="${esc(p.casa + "||" + p.nome)}" data-foto-v="${esc(v)}"`;
+  const id = p.casa + "||" + p.nome, pronta = memoria.get(id + "|" + v);   // já baixada nesta sessão: entra direto, sem piscar
+  return `${pronta ? `src="${pronta}" ` : ""}data-foto-planilha="${esc(id)}" data-foto-v="${esc(v)}"`;
 }
 
 /** Ícone do cabeçalho da ficha: a foto recortada em círculo, ou o ícone do arquétipo (`icone`, HTML) se não houver foto. */
@@ -103,40 +104,69 @@ async function doAparelho(id, v) {
 }
 
 const pendentes = new Set();   // "id|v" já pedidos à planilha
-let agendado = false;
+const POR_CHAMADA = 12, SIMULTANEAS = 3;   // o Apps Script devolve até 12 por chamada; 3 chamadas ao mesmo tempo
+let agendado = false, raizFotos = null;
 
-/** Preenche os <img data-foto-planilha> sem src: do aparelho ou, se faltar, da planilha (em lotes). */
-async function hidratar(raiz) {
-  agendado = false;
-  const imgs = [...raiz.querySelectorAll("img[data-foto-planilha]:not([src])")];
-  if (!imgs.length) return;
-  const faltam = new Map();
-  for (const img of imgs) {
-    const id = img.dataset.fotoPlanilha, v = img.dataset.fotoV, url = await doAparelho(id, v);
-    if (url) img.src = url;
-    else if (!pendentes.has(id + "|" + v)) faltam.set(id + "|" + v, { id, v });
-  }
-  const lista = [...faltam.values()];
-  for (let i = 0; i < lista.length; i += 6) {
-    const lote = lista.slice(i, i + 6);
-    lote.forEach(x => pendentes.add(x.id + "|" + x.v));
-    try {
-      const j = await chamar("fotos", { itens: lote.map(x => { const [casa, perfume] = x.id.split("||"); return { casa, perfume }; }) }, { timeoutMs: 45000 });
-      for (const f of j.fotos || []) {
-        const x = lote.find(y => y.id.toLowerCase() === (f.casa + "||" + f.perfume).toLowerCase());
-        if (x && f.imagem) await guardar(x.id, x.v, f.imagem, f.tipo);   // guarda com a versão que a página pediu
-      }
-    } catch { /* sem rede: a foto aparece na próxima vez */ }
-    lote.forEach(x => pendentes.delete(x.id + "|" + x.v));
-  }
+/** Põe nas <img> ainda vazias as fotos que já estão na memória. */
+function preencher(raiz = raizFotos || document.body) {
   for (const img of raiz.querySelectorAll("img[data-foto-planilha]:not([src])")) {
     const url = memoria.get(img.dataset.fotoPlanilha + "|" + img.dataset.fotoV);
     if (url) img.src = url;
   }
 }
 
+/** Busca na planilha as fotos que faltam ([{id, v}]), em lotes simultâneos; cada lote aparece assim que chega. */
+async function buscar(faltam) {
+  const lista = faltam.filter(x => !pendentes.has(x.id + "|" + x.v));
+  lista.forEach(x => pendentes.add(x.id + "|" + x.v));
+  const lotes = [];
+  for (let i = 0; i < lista.length; i += POR_CHAMADA) lotes.push(lista.slice(i, i + POR_CHAMADA));
+  const trabalhar = async () => {
+    for (let lote; (lote = lotes.shift());) {
+      try {
+        const j = await chamar("fotos", { itens: lote.map(x => { const [casa, perfume] = x.id.split("||"); return { casa, perfume }; }) }, { timeoutMs: 45000 });
+        for (const f of j.fotos || []) {
+          const x = lote.find(y => y.id.toLowerCase() === (f.casa + "||" + f.perfume).toLowerCase());
+          if (x && f.imagem) { try { await guardar(x.id, x.v, f.imagem, f.tipo); } catch { /* imagem com defeito: pula */ } }
+        }
+      } catch { /* sem rede: a foto aparece na próxima vez */ }
+      lote.forEach(x => pendentes.delete(x.id + "|" + x.v));
+      preencher();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(SIMULTANEAS, lotes.length) }, trabalhar));
+}
+
+/** Separa o que já está no aparelho (memória/Cache Storage) do que falta buscar. */
+async function separar(itens) {
+  const unicos = [...new Map(itens.map(x => [x.id + "|" + x.v, x])).values()];
+  const achados = await Promise.all(unicos.map(x => doAparelho(x.id, x.v)));
+  return unicos.filter((_, i) => !achados[i]);
+}
+
+/** Preenche os <img data-foto-planilha> sem src: do aparelho ou, se faltar, da planilha. */
+async function hidratar(raiz) {
+  agendado = false;
+  const imgs = [...raiz.querySelectorAll("img[data-foto-planilha]:not([src])")];
+  if (!imgs.length) return;
+  const faltam = await separar(imgs.map(img => ({ id: img.dataset.fotoPlanilha, v: img.dataset.fotoV })));
+  preencher(raiz);
+  if (faltam.length) await buscar(faltam);
+}
+
+/** Deixa no aparelho, em segundo plano, as fotos de todos os perfumes da aba Mercado (`perfumes` = [{casa, nome, foto}]). */
+export async function prebaixarFotos(perfumes) {
+  const itens = (perfumes || []).filter(p => p.casa && p.nome && String(p.foto || "").trim() && !fotoSegura(p.foto))
+    .map(p => ({ id: p.casa + "||" + p.nome, v: String(p.foto).trim() }));
+  if (!itens.length) return;
+  const faltam = await separar(itens);
+  preencher();
+  if (faltam.length) await buscar(faltam);
+}
+
 /** Observa a página e carrega as fotos que aparecerem. Chamar uma vez ao abrir o app. */
 export function iniciarFotos(raiz = document.body) {
+  raizFotos = raiz;
   const agendar = () => { if (!agendado) { agendado = true; setTimeout(() => hidratar(raiz), 0); } };
   new MutationObserver(agendar).observe(raiz, { childList: true, subtree: true });
   agendar();
