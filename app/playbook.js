@@ -3,7 +3,8 @@
 // próxima geração da cadeia. Seguros e jogadas do playbook oficial ficam onde ainda são elegíveis (incumbência, decisão
 // dele de 25/set/2026); os 17 overrides de julgamento do v60 valem quando os dois frascos estão na célula.
 import { OCASIOES } from "../engine/index.js";
-import { TETO_BEAST } from "./estatisticas.js";
+import { tetoBeast } from "./estatisticas.js";
+import { mesmoNome, nomeAtual } from "./nomes.js";
 
 const CENTRO = [35, 29.5, 24.5, 19.5, 14.5, 9];        // °C no meio de cada faixa (MQ … MF)
 const FREQ = [28, 160, 308, 198, 35, 1];               // dias + noites/ano por faixa (normais INMET, tabela do v60)
@@ -49,7 +50,7 @@ export function spraysCelula(f, fi) {
   if (fi === 0) s = Math.min(s, 3);
   else if (fi === 1) s = Math.min(s, 4);
   else if (fi >= 4) s += 1;
-  return Math.max(1, Math.min(s, TETO_BEAST[f.nome] ?? (f.edt ? 5 : 4)));
+  return Math.max(1, Math.min(s, tetoBeast(f.nome) ?? (f.edt ? 5 : 4)));
 }
 
 const frase = t => String(t || "").replace(/\*\*/g, "").split(/(?<=[.:;])\s/)[0].replace(/[.:;]$/, "");
@@ -68,7 +69,7 @@ export function gerarPlaybook(frascos, fichas = {}, oficial = null) {
     for (const oc of OCASIOES) {
       const lista = grade.flatMap(f => (jan.get(f.nome) || []).filter(j => j.fi === fi && j.oc === oc).map(j => ({ f, apt: j.apt, cen: j.cen }))).sort(ordem);
       if (!lista.length) continue;
-      const tem = n => lista.find(x => x.f.nome === n);
+      const tem = n => lista.find(x => mesmoNome(x.f.nome, n));   // override/oficial podem vir com o nome antigo
       const of = oficial?.grade?.[nomeFx]?.celulas?.[oc];
       const ov = OVERRIDES_V60.find(o => o[0] === fi && o[1] === oc);
       const sa = x => x && ["S", "A"].includes(x.f.tier);
@@ -98,7 +99,7 @@ export function gerarPlaybook(frascos, fichas = {}, oficial = null) {
 /** Quanto o playbook gerado bate com o oficial: janelas iguais / janelas do oficial, só para frascos nos dois. */
 export function comparar(gerado, oficial) {
   const cel = pb => { const m = new Map(); (pb?.faixas || []).forEach((fx, fi) => Object.entries(pb.grade[fx]?.celulas || {}).forEach(([oc, c]) =>
-    [c.seguro, c.jogada, ...(c.tambem || [])].filter(Boolean).forEach(n => { if (!m.has(n)) m.set(n, new Set()); m.get(n).add(`${fi}|${oc}`); }))); return m; };
+    [c.seguro, c.jogada, ...(c.tambem || [])].filter(Boolean).map(nomeAtual).forEach(n => { if (!m.has(n)) m.set(n, new Set()); m.get(n).add(`${fi}|${oc}`); }))); return m; };
   const g = cel(gerado), o = cel(oficial);
   let iguais = 0, total = 0;
   for (const [n, s] of o) { if (!g.has(n)) continue; for (const x of s) { total++; if (g.get(n).has(x)) iguais++; } }

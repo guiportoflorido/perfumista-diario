@@ -331,12 +331,12 @@ export function sprays(r, d, vento) {
   else if (fx === 1 && s > 4) { s = 4; nota.push("Q máx 4"); }
   else if ((fx === 4 || fx === 5) && !ac_dom && !casa_dom && !beast) { s += 1; nota.push("frio +1"); }
   let cap = f.edt ? 5 : 4;
-  if (nome === "Tygar Extrait" || nome === "Vibrato") cap = 3;
+  if (nome === "Tygar Extrait" || nome === "Le Gemme Tygar Extrait" || nome === "Vibrato") cap = 3;   // Le Gemme…: nome novo na planilha (app/nomes.js)
   if ((nome === "Ombre Nomade" || nome === "Outlands") && fx === 3) { s = 2; nota = ["Fresco: 2, sem exceção"]; }
   if (nome === "Vibrato" && (r.any_fechado || ac_dom)) { s = 2; nota = ["escritório fechado: 2"]; }
   if (r.any_fechado && f.proj >= 4 && nome !== "Vibrato") { s = Math.max(1, s - 1); nota.push("fechado −1"); }
   if (casa_dom && CFG.casa_menos1 && s > 1 && nome !== "Ombre Nomade" && nome !== "Outlands") { s -= 1; nota.push("em casa −1"); }
-  if (vento && !ac_dom && !casa_dom && !["Ombre Nomade", "Outlands", "Vibrato", "Tygar Extrait"].includes(nome)) { s += 1; nota.push("vento +1"); }
+  if (vento && !ac_dom && !casa_dom && !["Ombre Nomade", "Outlands", "Vibrato", "Tygar Extrait", "Le Gemme Tygar Extrait"].includes(nome)) { s += 1; nota.push("vento +1"); }
   s = Math.max(1, Math.min(s, cap));
   if (s === s0) nota = [];
   return [s, nota.join(", ")];
