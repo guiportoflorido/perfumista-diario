@@ -3,7 +3,7 @@ import { FAIXAS, faixaIdx } from "../engine/index.js";
 import { nomeDoDia } from "./diversao.js";
 import { esc, ROT_OC, OCAS_TODAS, pinta, faixaHTML, nf, tierHTML, slotNome, slotIcone, md, ordsDe, compararMulti, cmpValor, cabOrd, painelOrd, OPC_AMOSTRA, passaAmostra, temFiltro } from "./util.js";
 import { chave } from "./mercado.js";
-import { contagens, agrupar, esquecidos, rankingSemUso, usoVsJanelas, calibracao, deAnalise, ehUso, notaPorFrascoFaixa, aderenciaPlaybook, concentracao, usoPorTier, porDiaSemana, constancia, sobrevivencia } from "./estatisticas.js";
+import { contagens, agrupar, esquecidos, rankingSemUso, rankingFaixaPeriodo, PERIODOS_FAIXA, calibracao, deAnalise, ehUso, notaPorFrascoFaixa, aderenciaPlaybook, concentracao, usoPorTier, porDiaSemana, constancia, sobrevivencia } from "./estatisticas.js";
 import { arqIcone, corArq, ARQ_PATHS } from "./icones.js";
 import { dadosMandala, blocoMandala, dadosTermometro, blocoTermometro, dadosRio, blocoRio, dadosDiaNoite, blocoDiaNoite } from "./graficos.js";
 
@@ -205,8 +205,8 @@ export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: h
   const porArq = agrupar(c.por, f => f.arquetipo).filter(([, v]) => v);
   const slots = [["☀︎ Dia", hist.filter(r => r.slot[0] === "M").length], ["☾ Noite", hist.filter(r => r.slot[0] === "N").length]];
   const esq = doPeriodo ? [...c.por.values()].filter(x => !x.n).sort((a, b) => TIERS.indexOf(a.f.tier) - TIERS.indexOf(b.f.tier) || a.f.nome.localeCompare(b.f.nome)) : esquecidos(c.por, limiteEsq);
-  const uv = usoVsJanelas(c.por).filter(x => x.usos || x.janelas);
-  const acima = uv.filter(x => x.desvio >= 1).sort((a, b) => b.desvio - a.desvio).slice(0, 8);
+  const rkFx = rankingFaixaPeriodo(histTodo.filter(dentro));   // Dia, Noite e Esporte (este fica fora de `hist`)
+  const maxFx = Math.max(1, ...[...rkFx.celulas.values()].map(l => l.reduce((t, x) => t + x.n, 0)));
   const cal = calibracao([...histTodo.filter(dentro), ...fila]);
   const notas = [...notaPorFrascoFaixa(hist, frascos).values()].filter(x => x.n >= 2)
     .sort((a, b) => a.media - b.media || b.n - a.n || a.f.nome.localeCompare(b.f.nome, "pt"));
@@ -285,9 +285,15 @@ export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: h
     <ol class="rk-sem-uso">${rk.slice(0, 15).map(linha).join("")}</ol>
     ${rk.length > 15 ? `<details><summary>Ver os outros ${rk.length - 15}</summary><ol class="rk-sem-uso" start="16">${rk.slice(15).map((x, i) => linha(x, i + 15)).join("")}</ol></details>` : ""}</div>`; })()}
 
-  <div class="bloco"><h3>Uso × janelas do playbook</h3>
-    <p class="nota">Esperado = seus ${c.total} usos repartidos pelas janelas de cada frasco. Mostra quem você usa mais do que o playbook prevê.</p>
-    ${acima.length ? `<div class="tabela"><table><thead><tr><th>Frasco</th><th>Janelas</th><th>Usos</th><th>Esperado</th></tr></thead><tbody>${acima.map(x => `<tr><td>${esc(x.nome)} ${tierHTML(x.tier)}</td><td>${x.janelas}</td><td>${x.usos}</td><td>${nf(x.esperado)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="nota">Poucos usos para comparar.</p>`}
+  <div class="bloco"><h3>Ranking de uso · faixa de temperatura × Dia / Noite / Esporte</h3>
+    ${rkFx.n ? `<div class="tabela"><table class="mapa-uso rk-faixa"><thead><tr><th></th>${PERIODOS_FAIXA.map(([, r]) => `<th>${r}</th>`).join("")}</tr></thead>
+      <tbody>${FX_CURTA.map((fx, i) => `<tr><th>${pinta(i)}${fx}</th>${PERIODOS_FAIXA.map(([p]) => {
+        const l = rkFx.celulas.get(`${i}|${p}`) || [], tot = l.reduce((t, x) => t + x.n, 0);
+        const item = x => `<li><span class="nome-inline" role="button" tabindex="0" data-ficha="${esc(x.nome)}">${esc(x.nome)}</span> <span class="rk-x">${x.n}</span></li>`;   // span: quebra a linha como texto
+        return `<td style="--a:${(tot / maxFx).toFixed(2)}" class="${tot ? "com" : ""}">${tot ? `<ol>${l.slice(0, 3).map(item).join("")}</ol>${l.length > 3
+          ? `<details><summary>+${l.length - 3}</summary><ol start="4">${l.slice(3).map(item).join("")}</ol></details>` : ""}` : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="nota">Faixa pela temperatura gravada no registro (MQ &gt;32° · Q 27–32 · A 22–27 · F 17–22 · Fr 12–17 · MF &lt;12). Dia e Noite incluem a 2ª aplicação; o mesmo perfume no mesmo dia e período conta uma vez. Mais escuro = mais usos na célula.${rkFx.semTemp ? ` ${rkFx.semTemp} registro${rkFx.semTemp === 1 ? "" : "s"} sem temperatura ficaram de fora.` : ""}</p>`
+    : `<p class="nota">Registre a temperatura no uso para ver este ranking.</p>`}
   </div>
 
   <div class="bloco"><h3>NotaDia · fit por frasco</h3>

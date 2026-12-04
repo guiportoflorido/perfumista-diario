@@ -74,13 +74,33 @@ export function rankingSemUso(por) {
     || "SABCD".indexOf(a.f.tier) - "SABCD".indexOf(b.f.tier) || a.f.nome.localeCompare(b.f.nome, "pt"));
 }
 
-/** Uso × janelas: participação de cada frasco nos usos vs. participação nas janelas do playbook (668 desde 23/out/2026, playbook v60). */
-export function usoVsJanelas(por) {
-  const totJ = [...por.values()].reduce((s, c) => s + (c.f.janelas || 0), 0);
-  const totU = [...por.values()].reduce((s, c) => s + c.n, 0);
-  return [...por.values()].map(c => ({ nome: c.f.nome, tier: c.f.tier, janelas: c.f.janelas || 0, usos: c.n,
-    pJ: totJ ? c.f.janelas / totJ : 0, pU: totU ? c.n / totU : 0, esperado: totJ ? totU * (c.f.janelas || 0) / totJ : 0 }))
-    .map(x => ({ ...x, desvio: x.usos - x.esperado }));
+/** Períodos do ranking por faixa: Dia (M e M2), Noite (N e N2) e Esporte (E, camada custo). */
+export const PERIODOS_FAIXA = [["M", "☀︎ Dia"], ["N", "☾ Noite"], ["E", "🏃 Esporte"]];
+
+/** Ranking de uso por célula faixa de temperatura (Temp do registro) × período (Dia / Noite / Esporte). Qualquer frasco
+ *  registrado entra (Esporte é da camada custo). O mesmo perfume no mesmo dia e período conta uma vez (2ª aplicação do
+ *  mesmo frasco não dobra). Registro sem Temp não entra na tabela (vai em semTemp).
+ *  Devolve {n, semTemp, celulas: Map "faixaIdx|M|N|E" → [{nome, n}] do mais usado para o menos (empate: nome)}. */
+export function rankingFaixaPeriodo(hist) {
+  const per = s => (s === "M" || s === "M2" ? "M" : s === "N" || s === "N2" ? "N" : s === "E" ? "E" : null);
+  const vistos = new Set(), cont = new Map();
+  let n = 0, semTemp = 0;
+  for (const r of hist) {
+    const p = per(r.slot);
+    if (!p || !r.perfume || r.estado === "descartado" || r.estado === "conflito") continue;
+    const k = `${r.data}|${p}|${r.perfume}`;
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    const T = r.temp === "" || r.temp == null ? NaN : Number(String(r.temp).replace(",", "."));
+    if (!Number.isFinite(T)) { semTemp++; continue; }
+    n++;
+    const c = `${faixaIdx(T)}|${p}`;
+    if (!cont.has(c)) cont.set(c, new Map());
+    cont.get(c).set(r.perfume, (cont.get(c).get(r.perfume) || 0) + 1);
+  }
+  const celulas = new Map([...cont].map(([c, m]) => [c, [...m].map(([nome, k]) => ({ nome, n: k }))
+    .sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, "pt"))]));
+  return { n, semTemp, celulas };
 }
 
 /** Calibração: desvio real − sugerido. Recebe o histórico unificado (planilha + fila do aparelho) — pode vir com o mesmo
