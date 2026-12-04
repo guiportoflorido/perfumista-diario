@@ -23,9 +23,9 @@ import { ler, gravar } from "./store.js";
 import { storiesDoMes, abrirWrapped, MESES } from "./wrapped.js";
 import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adicionarDuelo, enviarDuelos, telaDuelo, blocoDuelos, telaRanking,
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
-import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos } from "./fotos.js";
+import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.65";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.66";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -550,7 +550,11 @@ function atualizarMercado({ avisar = false } = {}) {
   if (!configurado()) return;
   S.mercadoBaixado = true;
   const antes = JSON.stringify(cachePlanilha()?.linhas || null);
-  baixarMercado().then(m => { if (JSON.stringify(m?.linhas || null) !== antes) render(); }).catch(e => { S.mercadoBaixado = false; if (avisar) toast(`Aba Mercado: ${e.message}`); });
+  baixarMercado().then(m => {
+    if (JSON.stringify(m?.linhas || null) !== antes) render();
+    // depois que as fotos da tela atual saíram, as demais vêm em segundo plano e ficam no aparelho
+    if (m?.existe) setTimeout(() => prebaixarFotos(deLinhas(m.linhas, planilha().tiers)).catch(() => {}), 1500);
+  }).catch(e => { S.mercadoBaixado = false; if (avisar) toast(`Aba Mercado: ${e.message}`); });
 }
 
 function telaMercadoAba() {

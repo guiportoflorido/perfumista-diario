@@ -636,8 +636,12 @@ function subirFoto_(casa, perfume, imagem, tipo) {
 function lerFotos_(itens) {
   var aba = abaFotos_(false), saida = [];
   if (!aba) return saida;
+  var n = aba.getLastRow();
+  if (n < 2) return saida;
+  var chaves = aba.getRange(1, 1, n, 2).getDisplayValues(), linhaDe = {};   // Casa e Perfume lidos uma vez por chamada
+  for (var i = 1; i < chaves.length; i++) linhaDe[chave_(chaves[i][0], chaves[i][1])] = i + 1;
   itens.slice(0, 12).forEach(function (it) {
-    var lf = linhaFoto_(aba, it.casa, it.perfume);
+    var lf = linhaDe[chave_(it.casa, it.perfume)] || -1;
     if (lf === -1) return;
     var l = aba.getRange(lf, 1, 1, COLS_FOTOS.length + PARTES_FOTO).getDisplayValues()[0];
     saida.push({ casa: it.casa, perfume: it.perfume, versao: l[2], tipo: l[3], imagem: l.slice(COLS_FOTOS.length).join('') });
