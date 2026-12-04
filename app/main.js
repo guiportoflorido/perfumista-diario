@@ -25,7 +25,7 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.64";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.65";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -145,6 +145,7 @@ async function sincronizar({ silencioso = false } = {}) {
   let msg = "";
   try { await baixarPlanilha(); aplicarPlanilha(); S.sync = { estado: "ok", msg: "" }; }
   catch (e) { S.sync = { estado: "erro", msg: e.message }; }
+  atualizarMercado();   // a cópia da aba Mercado traz a versão das fotos: sem ela, foto nova não aparece fora do Mercado
   if (env.enviadas) msg = `${env.enviadas} registro${env.enviadas > 1 ? "s" : ""} gravado${env.enviadas > 1 ? "s" : ""} na planilha.`;
   if (env.conflitos) msg += ` ${env.conflitos} com slot já ocupado: veja em Registrar.`;
   if (env.erro && !env.rede) msg += ` Planilha recusou: ${env.erro}`;
@@ -541,10 +542,15 @@ function listaMercado() {
 /** Base do Mercado (JSON do app) e cópia da aba Mercado da planilha: usadas pelas abas Mercado e Amostras. */
 function garantirMercado() {
   if (!S.mercadoBase && !S.mercadoErro) carregarMercado();
-  if (configurado() && !S.mercadoBaixado) {
-    S.mercadoBaixado = true;
-    baixarMercado().then(() => { if (S.aba === "mercado") render(); }).catch(e => { S.mercadoBaixado = false; toast(`Aba Mercado: ${e.message}`); });
-  }
+  if (configurado() && !S.mercadoBaixado) atualizarMercado({ avisar: true });
+}
+
+/** Baixa de novo a cópia da aba Mercado (fichas e versão das fotos) e redesenha a tela, em segundo plano. */
+function atualizarMercado({ avisar = false } = {}) {
+  if (!configurado()) return;
+  S.mercadoBaixado = true;
+  const antes = JSON.stringify(cachePlanilha()?.linhas || null);
+  baixarMercado().then(m => { if (JSON.stringify(m?.linhas || null) !== antes) render(); }).catch(e => { S.mercadoBaixado = false; if (avisar) toast(`Aba Mercado: ${e.message}`); });
 }
 
 function telaMercadoAba() {
