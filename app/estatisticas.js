@@ -3,6 +3,7 @@
 import { diasEntre, faixaIdx, OCASIOES } from "../engine/index.js";
 import { ROT_OC } from "./util.js";
 import { materialDoDia } from "./diversao.js";
+import { nomeAntigo } from "./nomes.js";
 
 /** Só Dia (M) e Noite (N), sem a 2ª aplicação: vale para o calendário (uma cor por slot) e a resposta “vivo/fraco/morto”.
  *  Para medir USO (último uso, esquecidos, rotação do motor, NotaDia, Wrapped…) use ehUso, que inclui M2/N2. */
@@ -191,13 +192,15 @@ export function sobrevivencia(hist, frascos) {
 // Tetos próprios dos beasts (playbook v60, regra 4) — o ajuste opcional nunca passa deles.
 export const TETO_BEAST = { "Ombre Nomade": 3, "Oud Satin Mood": 2, "Purpose 50": 3, "Brompton": 3, "Vibrato": 3, "Tygar Extrait": 3,
   "Beach Hut Man": 3, "Hacivat": 3, "Outlands": 3, "Caden": 3, "Grand Soir": 3 };
+/** Teto próprio do beast pelo nome de hoje ou pelo antigo da cadeia (ver nomes.js); undefined se não for beast. */
+export const tetoBeast = nome => TETO_BEAST[nome] ?? TETO_BEAST[nomeAntigo(nome)];
 
 /** Ajuste opcional "+N sprays" (desligado por padrão). Devolve o número a mostrar ao lado do número do modelo. */
 export function ajustarSprays(f, sprModelo, aj) {
   if (!aj || !aj.ativo || f.nome === "Désobéissant") return sprModelo;
   const extra = Number(aj.por?.[f.nome] ?? aj.geral ?? 0) || 0;
   if (!extra) return sprModelo;
-  const teto = TETO_BEAST[f.nome] ?? (f.edt ? 5 : 4);
+  const teto = tetoBeast(f.nome) ?? (f.edt ? 5 : 4);
   return Math.max(1, Math.min(sprModelo + extra, Math.max(teto, sprModelo)));
 }
 

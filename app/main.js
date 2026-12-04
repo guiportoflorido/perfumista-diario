@@ -11,6 +11,7 @@ import { telaColecao, telaPlaybook, telaHistorico, telaAnalises, idRegistro, per
 import { telaRoda } from "./roda.js";
 import { deLinhasColecao, juntarFichas } from "./colecao.js";
 import { gerarPlaybook, comparar } from "./playbook.js";
+import { renomearFrascos, renomearFichas, renomearPlaybook } from "./nomes.js";
 import { telaMapa } from "./mapa.js";
 import { ROT_OC, OCAS_REGISTRO, ordsDe, tocarOrd, mudarOrds, slotNome, slotBase, slotIcone, opcoesSlot, slotExpandido } from "./util.js";
 import { definirCores, arqTag, arqIcone, corArq, humorDoSlot, humorSVG } from "./icones.js";
@@ -25,7 +26,7 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.67";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.68";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -89,7 +90,9 @@ const tierHTML = t => `<span class="tier ${esc(t)}" title="Tier ${esc(t)}">${esc
 // ───────────────────────── dados ─────────────────────────
 async function carregarDados() {
   const [fr, fi, pb, aq] = await Promise.all(["frascos", "fichas", "playbook", "arquetipos"].map(n => fetch(`data/${n}.json`).then(r => r.json())));
-  S.frascosJson = fr.frascos; S.fichasJson = fi.fichas; S.frascos = fr.frascos; S.versao = fr.versao; S.fichas = fi.fichas; S.playbook = pb; S.playbookOficial = pb; S.janelas = janelasPorFrasco(pb);
+  // dados da cadeia com os nomes de hoje (nomes.js): a planilha já usa o nome completo do Mercado
+  const frN = renomearFrascos(fr.frascos), fiN = renomearFichas(fi.fichas), pbN = renomearPlaybook(pb);
+  S.frascosJson = frN; S.fichasJson = fiN; S.frascos = frN; S.versao = fr.versao; S.fichas = fiN; S.playbook = pbN; S.playbookOficial = pbN; S.janelas = janelasPorFrasco(pbN);
   S.arquetipos = aq.arquetipos; S.gaps = aq.gaps; definirCores(aq.arquetipos); definirMateriais(aq.arquetipos);
   $("#versao").textContent = `${fr.versao.playbook.replace("playbook_", "").replace(".md", "")} · app ${APP_VERSAO}`;
   aplicarPlanilha();
