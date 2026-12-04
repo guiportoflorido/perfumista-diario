@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { janelasPorFrasco, contagens, esquecidos, usoVsJanelas, calibracao, ajustarSprays, daGrade } from "../app/estatisticas.js";
+import { janelasPorFrasco, contagens, esquecidos, rankingFaixaPeriodo, calibracao, ajustarSprays, daGrade } from "../app/estatisticas.js";
 
 const frascos = JSON.parse(readFileSync(new URL("../data/frascos.json", import.meta.url))).frascos;
 const playbook = JSON.parse(readFileSync(new URL("../data/playbook.json", import.meta.url)));
@@ -26,8 +26,19 @@ test("contagens: só grade (camada custo e fora da coleção não contam), 30 di
   const esq = esquecidos(c.por);
   assert.ok(!esq.some(x => x.f.nome === "Odéon")); assert.equal(esq.length, 76);
   assert.equal(esq[0].f.tier, "S");
-  const u = usoVsJanelas(c.por).find(x => x.nome === "Odéon");
-  assert.ok(Math.abs(u.esperado - 2 * 9 / 668) < 1e-12);
+});
+
+test("ranking por faixa × Dia/Noite/Esporte: 2ª aplicação junta com o período, mesmo perfume no dia conta 1×, sem Temp fica de fora", () => {
+  const r = rankingFaixaPeriodo([
+    { data: "2026-11-01", slot: "M", perfume: "Odéon", temp: "24" }, { data: "2026-11-01", slot: "M2", perfume: "Odéon", temp: "24" },
+    { data: "2026-11-02", slot: "M2", perfume: "Odéon", temp: "23,5" }, { data: "2026-11-02", slot: "M", perfume: "Sky", temp: "25" },
+    { data: "2026-11-03", slot: "M", perfume: "Sky", temp: "26" }, { data: "2026-11-04", slot: "M", perfume: "Aventus", temp: "25" },
+    { data: "2026-11-01", slot: "N", perfume: "Caden", temp: "16" }, { data: "2026-11-01", slot: "E", perfume: "Dubai Musk", temp: "33" },
+    { data: "2026-11-05", slot: "N", perfume: "Caden", temp: "" }, { data: "2026-11-06", slot: "M", perfume: "Sky", temp: "25", estado: "descartado" }]);
+  assert.equal(r.n, 7); assert.equal(r.semTemp, 1);
+  assert.deepEqual(r.celulas.get("2|M"), [{ nome: "Odéon", n: 2 }, { nome: "Sky", n: 2 }, { nome: "Aventus", n: 1 }]);
+  assert.deepEqual(r.celulas.get("4|N"), [{ nome: "Caden", n: 1 }]);
+  assert.deepEqual(r.celulas.get("0|E"), [{ nome: "Dubai Musk", n: 1 }]);
 });
 
 test("calibração: real − sugerido por frasco e geral, ignorando registros sem sugestão", () => {
