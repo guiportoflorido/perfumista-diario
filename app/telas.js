@@ -3,7 +3,7 @@ import { FAIXAS, faixaIdx } from "../engine/index.js";
 import { nomeDoDia } from "./diversao.js";
 import { esc, ROT_OC, OCAS_TODAS, pinta, faixaHTML, nf, tierHTML, slotNome, slotIcone, md, ordsDe, compararMulti, cmpValor, cabOrd, painelOrd, OPC_AMOSTRA, passaAmostra, temFiltro } from "./util.js";
 import { chave } from "./mercado.js";
-import { contagens, agrupar, esquecidos, rankingSemUso, rankingFaixaPeriodo, PERIODOS_FAIXA, calibracao, deAnalise, ehUso, notaPorFrascoFaixa, aderenciaPlaybook, concentracao, usoPorTier, porDiaSemana, constancia, sobrevivencia } from "./estatisticas.js";
+import { contagens, agrupar, rankingSemUso, rankingFaixaPeriodo, PERIODOS_FAIXA, usoPorFaixa, BANDAS_USO, daGrade, calibracao, deAnalise, ehUso, notaPorFrascoFaixa, aderenciaPlaybook, concentracao, usoPorTier, porDiaSemana, constancia, sobrevivencia } from "./estatisticas.js";
 import { arqIcone, corArq, ARQ_PATHS } from "./icones.js";
 import { dadosMandala, blocoMandala, dadosTermometro, blocoTermometro, dadosRio, blocoRio, dadosDiaNoite, blocoDiaNoite } from "./graficos.js";
 
@@ -181,7 +181,7 @@ export function telaHistorico({ frascos, hist: histTodo, hoje, hr = {}, limiteEd
   ${wrapped}
   ${calendario(histTodo.filter(deAnalise), frascos, ate, de)}
   <div class="bloco"><h3>${doPeriodo ? "Registros do período" : "Últimos 30 registros"} · Dia e Noite</h3><div class="lista">${hist.slice(-30).reverse().map(r => `<article class="card compacto"><span class="pos">${slotIcone(r.slot)}</span><div style="min-width:0"><b>${esc(r.perfume)}</b><div class="casa">${esc(r.data)} · ${slotNome(r.slot)}${r.sprays ? ` · ${esc(r.sprays)} sprays` : ""}${r.pendente ? " · na fila" : ""}</div></div><span></span></article>`).join("")}</div></div>
-  <p class="nota">Contas do período (mais usados, esquecidos, NotaDia, sprays, duelos…) estão em <button class="nome-inline" data-ir="analises">Análises</button>.</p>
+  <p class="nota">Contas do período (mais usados, NotaDia, sprays, duelos…) estão em <button class="nome-inline" data-ir="analises">Análises</button>.</p>
   ${blocoExportar(exp)}`;
 }
 
@@ -191,7 +191,47 @@ const OC_CURTA = { Lazer: "Lz", "T.Inf": "TI", "T.For": "TF", "N.Inf": "NI", "N.
 const pct = x => `${Math.round(x * 100)}%`;
 
 /** Mais › Análises: as contas do período (mesmo seletor do Histórico) + análises novas. */
-export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "" }) {
+const USO_VER = [["tudo", "Tudo"], ["M", "☀︎ Dia"], ["N", "☾ Noite"], ["E", "🏃 Esporte"]];
+const iniciais = n => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+
+/** Uso × temperatura: X = faixas de temperatura (do MF ao MQ, frio → quente), Y = faixas de quantidade de uso (13+ em cima)
+ *  com a linha “0 · sem uso” colada ao eixo X. Uma esfera por perfume e faixa em que foi usado; foto do perfume ou ícone do
+ *  arquétipo; toque abre a ficha. Sem uso: frascos da grade (Esporte: da camada custo) sem nenhum uso no período e no recorte. */
+function graficoUso({ hist, frascos, ver = "tudo", nomes = false, iconeNome = null }) {
+  if (!USO_VER.some(([v]) => v === ver)) ver = "tudo";
+  const uf = usoPorFaixa(hist, ver), porNome = new Map(frascos.map(f => [f.nome, f]));
+  const base = ver === "E" ? frascos.filter(f => f.camada === "custo") : frascos.filter(daGrade);
+  const sem = base.filter(f => !uf.usados.has(f.nome))
+    .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.nome.localeCompare(b.nome, "pt"));
+  const bola = nome => {
+    const ic = iconeNome ? iconeNome(nome, 22) : "", f = porNome.get(nome);
+    if (/^<img/.test(ic)) return ic;
+    return `<span class="uso-bola" style="--c:${corArq(f?.arquetipo)}">${ic || `<span class="uso-ini">${esc(iniciais(nome))}</span>`}</span>`;
+  };
+  const esf = (nome, titulo, cls = "") => `<button class="uso-esf${cls}" data-ficha="${esc(nome)}" title="${esc(titulo)}" aria-label="${esc(titulo)}">${bola(nome)}<span class="uso-nome">${esc(nome)}</span></button>`;
+  const nB = BANDAS_USO.length, col = fi => FX_CURTA.length - fi + 1, lin = bi => nB - bi;   // MF na coluna 2, 13+ na linha 1
+  const celulas = BANDAS_USO.map((b, bi) => `<div class="uso-y" style="grid-row:${lin(bi)}">${b[2]}</div>` + FX_CURTA.map((fx, fi) =>
+    `<div class="uso-cel" style="grid-row:${lin(bi)};grid-column:${col(fi)}">${uf.esferas.filter(e => e.fi === fi && e.banda === bi)
+      .map(e => esf(e.nome, `${e.nome} · ${e.n} uso${e.n === 1 ? "" : "s"} no ${FAIXAS[fi]}`)).join("")}</div>`).join("")).join("");
+  const eixoX = FX_CURTA.map((fx, fi) => `<div class="uso-x" style="grid-row:${nB + 2};grid-column:${col(fi)}">${pinta(fi)}${fx}</div>`).join("");
+  const nUsados = new Set(uf.esferas.map(e => e.nome)).size;
+  // largura de cada coluna pela pior célula dela (raiz da contagem): coluna lotada ganha espaço e o gráfico fica mais baixo
+  const lot = FX_CURTA.map((x, fi) => Math.max(0, ...BANDAS_USO.map((b, bi) => uf.esferas.filter(e => e.fi === fi && e.banda === bi).length)));
+  const colunas = `30px ${[...lot].reverse().map(n => `minmax(30px, ${Math.max(1, Math.sqrt(n)).toFixed(2)}fr)`).join(" ")}`;
+  return `<div class="bloco"><h3>Uso × temperatura</h3>
+    <div class="linha-flex uso-ctl"><div class="segmentos" role="tablist" aria-label="Período do uso">${USO_VER.map(([v, r]) =>
+      `<button role="tab" data-uso-ver="${v}" aria-selected="${ver === v}">${r}</button>`).join("")}</div>
+      <button class="btn sec peq" data-uso-nomes="${nomes ? "0" : "1"}" aria-pressed="${nomes}">Nomes</button></div>
+    <div class="uso-rolar"><div class="uso-graf${nomes ? " com-nomes" : ""}" style="grid-template-columns:${colunas}">${celulas}
+      <div class="uso-y" style="grid-row:${nB + 1}">0</div>
+      <div class="uso-sem" style="grid-row:${nB + 1};grid-column:2 / ${FX_CURTA.length + 2}">${sem.map(f => esf(f.nome, `${f.nome} · sem uso`, " sem")).join("") || `<span class="nota">—</span>`}</div>
+      ${eixoX}</div></div>
+    <p class="uso-eixo">frio ← faixa de temperatura → quente</p>
+    <p class="nota">Cada esfera é um perfume numa faixa de temperatura (pela Temp do registro), na altura de quantas vezes foi usado nela: o mesmo perfume aparece em cada faixa em que foi usado. ${nUsados} perfume${nUsados === 1 ? "" : "s"} com uso; <b>${sem.length}</b> ${ver === "E" ? "da camada custo" : "da grade"} sem uso (linha 0, em cinza).${uf.semTemp ? ` ${uf.semTemp} uso${uf.semTemp === 1 ? "" : "s"} sem temperatura não aparece${uf.semTemp === 1 ? "" : "m"} no gráfico.` : ""} Toque numa esfera para abrir a ficha.</p>
+  </div>`;
+}
+
+export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "", iconeNome = null, usoVer = "tudo", usoNomes = false }) {
   const preset = hr.preset || "tudo";
   const { de, ate } = periodo(preset, hoje, hr.de, hr.ate);
   const dentro = r => (!de || r.data >= de) && r.data <= ate;
@@ -204,7 +244,6 @@ export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: h
   const usados = [...c.por.values()].filter(x => x.n).sort((a, b) => b.n - a.n || (a.ultimo < b.ultimo ? 1 : -1));
   const porArq = agrupar(c.por, f => f.arquetipo).filter(([, v]) => v);
   const slots = [["☀︎ Dia", hist.filter(r => r.slot[0] === "M").length], ["☾ Noite", hist.filter(r => r.slot[0] === "N").length]];
-  const esq = doPeriodo ? [...c.por.values()].filter(x => !x.n).sort((a, b) => TIERS.indexOf(a.f.tier) - TIERS.indexOf(b.f.tier) || a.f.nome.localeCompare(b.f.nome)) : esquecidos(c.por, limiteEsq);
   const rkFx = rankingFaixaPeriodo(histTodo.filter(dentro));   // Dia, Noite e Esporte (este fica fora de `hist`)
   const maxFx = Math.max(1, ...[...rkFx.celulas.values()].map(l => l.reduce((t, x) => t + x.n, 0)));
   const cal = calibracao([...histTodo.filter(dentro), ...fila]);
@@ -240,7 +279,7 @@ export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: h
       <div class="kpi"><span class="v">${cons.atual}</span><span class="l">dias seguidos agora · recorde ${cons.maior}</span></div>
     </div></div>` : ""}
 
-  <div class="bloco"><h3>Mais usados</h3>${usados.length ? barras(usados.slice(0, 15).map(x => [nomeBtn(x.f.nome), x.n]), usados[0].n) : `<p class="nota">Nenhum.</p>`}</div>
+  ${graficoUso({ hist: histTodo.filter(dentro), frascos, ver: usoVer, nomes: usoNomes, iconeNome })}
 
   ${conc ? `<div class="bloco"><h3>Concentração do uso</h3>
     <p>Os 5 mais usados somam <b>${pct(conc.top5)}</b> dos usos. <b>${conc.metade}</b> frasco${conc.metade === 1 ? "" : "s"} fazem metade do uso e <b>${conc.oitenta}</b>, 80 %.
@@ -270,12 +309,6 @@ export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: h
     ${ader.fora.length ? `<details><summary>Fora da janela do frasco (${ader.fora.length})</summary><ul class="elo-lista">${ader.fora.slice(-12).reverse().map(x => `<li>${dataBR(x.data)} · ${nomeBtn(x.nome)} · ${FAIXAS[x.faixaIdx]} × ${esc(ROT_OC[x.oc])}</li>`).join("")}</ul>
       <p class="nota">Uso fora da janela não é erro: com NotaDia 4–5 repetida, é candidato a janela nova; com 1–2, confirma o playbook.</p></details>` : ""}`
     : `<p class="nota">Registre a ocasião e a temperatura no uso para ver este mapa.</p>`}</div>
-
-  <div class="bloco"><h3>${doPeriodo ? `Sem uso no período · ${esq.length}` : `Esquecidos · sem uso há ${limiteEsq}+ dias ou sem registro · ${esq.length}`}</h3>
-    <p class="nota">“Sem registro” é ausência no diário, não prova de que você não usou.</p>
-    ${(() => { const item = x => `<article class="card compacto"><span class="pos">${tierHTML(x.f.tier)}</span><div style="min-width:0"><button class="nome" data-ficha="${esc(x.f.nome)}">${esc(x.f.nome)}</button><div class="casa">${arqTag(x.f.arquetipo, 13)} · ${x.f.decant ? "decant 10 ml" : x.f.janelas == null ? "sem janelas ainda" : `${x.f.janelas} janelas`}</div></div><span class="nota">${quando(ultimoUso.get(x.f.nome)?.dias ?? null)}</span></article>`;
-      return `<div class="lista">${esq.slice(0, 8).map(item).join("")}</div>${esq.length > 8 ? `<details><summary>Ver os outros ${esq.length - 8}</summary><div class="lista" style="margin-top:8px">${esq.slice(8).map(item).join("")}</div></details>` : ""}`; })()}
-  </div>
 
   ${(() => { const rk = rankingSemUso(ultimoUso), maxD = Math.max(1, ...rk.map(x => x.dias ?? 0));
     const linha = (x, i) => `<li class="rk-su${x.dias == null || x.dias >= limiteEsq ? " velho" : ""}"><span class="rk-n">${i + 1}</span>${tierHTML(x.f.tier)}<button class="nome-inline" data-ficha="${esc(x.f.nome)}">${esc(x.f.nome)}</button>

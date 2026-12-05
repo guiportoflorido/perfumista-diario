@@ -104,6 +104,33 @@ export function rankingFaixaPeriodo(hist) {
   return { n, semTemp, celulas };
 }
 
+/** Faixas de quantidade de uso do gráfico Uso × temperatura (eixo X). [mín, máx, rótulo]. */
+export const BANDAS_USO = [[1, 1, "1"], [2, 2, "2"], [3, 4, "3–4"], [5, 7, "5–7"], [8, 12, "8–12"], [13, Infinity, "13+"]];
+export const bandaUso = n => BANDAS_USO.findIndex(([a, b]) => n >= a && n <= b);
+
+/** Uso × temperatura: uma esfera por perfume e faixa de temperatura (Temp do registro) em que foi usado, com quantos usos.
+ *  `ver` = "tudo" | "M" (Dia, com M2) | "N" (Noite, com N2) | "E" (Esporte). Mesmo perfume no mesmo dia e período conta
+ *  uma vez. Devolve {esferas: [{nome, fi, n, banda}], usados: Set (inclui uso sem Temp), semTemp: registros sem Temp}. */
+export function usoPorFaixa(hist, ver = "tudo") {
+  const per = s => (s === "M" || s === "M2" ? "M" : s === "N" || s === "N2" ? "N" : s === "E" ? "E" : null);
+  const vistos = new Set(), cont = new Map(), usados = new Set();
+  let semTemp = 0;
+  for (const r of hist) {
+    const p = per(r.slot);
+    if (!p || (ver !== "tudo" && p !== ver) || !r.perfume || r.estado === "descartado" || r.estado === "conflito") continue;
+    const k = `${r.data}|${p}|${r.perfume}`;
+    if (vistos.has(k)) continue;
+    vistos.add(k); usados.add(r.perfume);
+    const T = r.temp === "" || r.temp == null ? NaN : Number(String(r.temp).replace(",", "."));
+    if (!Number.isFinite(T)) { semTemp++; continue; }
+    const c = `${faixaIdx(T)}|${r.perfume}`;
+    cont.set(c, (cont.get(c) || 0) + 1);
+  }
+  const esferas = [...cont].map(([c, n]) => { const i = c.indexOf("|"); return { fi: Number(c.slice(0, i)), nome: c.slice(i + 1), n, banda: bandaUso(n) }; })
+    .sort((a, b) => a.fi - b.fi || b.n - a.n || a.nome.localeCompare(b.nome, "pt"));
+  return { esferas, usados, semTemp };
+}
+
 /** Calibração: desvio real − sugerido. Recebe o histórico unificado (planilha + fila do aparelho) — pode vir com o mesmo
  *  registro duas vezes (linha da planilha e cópia local): deduplica por data|slot|perfume, ficando com a versão que tem
  *  sugerido. Só pares com sprays e sugerido numéricos; descartados e conflitos não contam. */
