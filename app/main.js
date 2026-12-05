@@ -26,14 +26,14 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.68";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.69";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
   filtro: ler("filtro", {}), pbFaixa: null, arquetipos: [], gaps: [], sub: carregarSub(), exp: ler("exp", "tudo"), sim: null, verGaps: false,
   mercadoBase: null, mercadoErro: null, mf: ler("mf", {}), mfLimite: 60, mercadoBaixado: false, criandoMercado: false, salvandoMercado: false,
   mdPer: ler("mdPer", "tudo"),   // mandala da aba Análises: tudo | M (Dia) | N (Noite)
-  pbFonte: ler("pbFonte", "gerado"), mapaVista: ler("mapaVista", "td"), mapaVer: ler("mapaVer", "tudo"), mapaRot: ler("mapaRot", "todos"),
+  pbFonte: ler("pbFonte", "gerado"), mapaVista: ler("mapaVista", "td"), mapaVer: ler("mapaVer", "tudo"), usoVer: ler("usoVer", "tudo"), usoNomes: ler("usoNomes", false), mapaRot: ler("mapaRot", "todos"),
   rodaVer: ler("rodaVer", ler("rodaCusto", true) ? "tudo" : "grade"),   // migra o antigo liga/desliga da camada custo
   am: ler("am", {}), amBaixando: false, amBaixadas: false, amErro: null };
 const ajSpray = () => ler("sprays_ajuste", { ativo: false, geral: 0, por: {} });
@@ -256,7 +256,7 @@ function render() {
   };
   try {
     let html = ({ hoje: telaHoje, registrar: telaRegistrar, ajustes: telaAjustes,
-      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), analises: () => telaAnalises(ctx) }[S.aba])();
+      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes }) }[S.aba])();
     // telas agrupadas: segmentos (sub-abas) logo abaixo do 1º h2; o h2 continua com o nome da sub-aba
     if (SUBS[grupo]) html = html.replace("</h2>", `</h2>${segmentosGrupo(grupo)}`);
     $("#tela").innerHTML = html;
@@ -1255,6 +1255,8 @@ document.addEventListener("click", async e => {
   if (b.dataset.mdPer) { S.mdPer = b.dataset.mdPer; gravar("mdPer", S.mdPer); render(); return; }
   if (b.dataset.pbFonte) { S.pbFonte = b.dataset.pbFonte; gravar("pbFonte", S.pbFonte); aplicarPlanilha(); recalcular(); return; }
   if (b.dataset.mapaVer) { S.mapaVer = b.dataset.mapaVer; gravar("mapaVer", S.mapaVer); render(); return; }
+  if (b.dataset.usoVer) { S.usoVer = b.dataset.usoVer; gravar("usoVer", S.usoVer); render(); return; }
+  if (b.dataset.usoNomes) { S.usoNomes = b.dataset.usoNomes === "1"; gravar("usoNomes", S.usoNomes); render(); return; }
   if (b.dataset.mapaVista) { S.mapaVista = b.dataset.mapaVista; gravar("mapaVista", S.mapaVista); render(); return; }
   if (b.dataset.mapaRot) { S.mapaRot = b.dataset.mapaRot; gravar("mapaRot", S.mapaRot); render(); return; }
   if (b.dataset.rodaVer) { S.rodaVer = b.dataset.rodaVer; gravar("rodaVer", S.rodaVer); render(); return; }
