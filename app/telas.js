@@ -194,9 +194,9 @@ const pct = x => `${Math.round(x * 100)}%`;
 const USO_VER = [["tudo", "Tudo"], ["M", "☀︎ Dia"], ["N", "☾ Noite"], ["E", "🏃 Esporte"]];
 const iniciais = n => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
 
-/** Uso × temperatura: X = faixas de quantidade de uso (com a coluna “sem uso” colada ao eixo), Y = faixas de temperatura
- *  (MQ em cima). Uma esfera por perfume e faixa em que foi usado; foto do perfume ou ícone do arquétipo; toque abre a ficha.
- *  Sem uso: frascos da grade (Esporte: da camada custo) sem nenhum uso no período e no recorte Dia/Noite/Esporte. */
+/** Uso × temperatura: X = faixas de temperatura (do MF ao MQ, frio → quente), Y = faixas de quantidade de uso (13+ em cima)
+ *  com a linha “0 · sem uso” colada ao eixo X. Uma esfera por perfume e faixa em que foi usado; foto do perfume ou ícone do
+ *  arquétipo; toque abre a ficha. Sem uso: frascos da grade (Esporte: da camada custo) sem nenhum uso no período e no recorte. */
 function graficoUso({ hist, frascos, ver = "tudo", nomes = false, iconeNome = null }) {
   if (!USO_VER.some(([v]) => v === ver)) ver = "tudo";
   const uf = usoPorFaixa(hist, ver), porNome = new Map(frascos.map(f => [f.nome, f]));
@@ -209,24 +209,25 @@ function graficoUso({ hist, frascos, ver = "tudo", nomes = false, iconeNome = nu
     return `<span class="uso-bola" style="--c:${corArq(f?.arquetipo)}">${ic || `<span class="uso-ini">${esc(iniciais(nome))}</span>`}</span>`;
   };
   const esf = (nome, titulo, cls = "") => `<button class="uso-esf${cls}" data-ficha="${esc(nome)}" title="${esc(titulo)}" aria-label="${esc(titulo)}">${bola(nome)}<span class="uso-nome">${esc(nome)}</span></button>`;
-  const celulas = FX_CURTA.map((fx, fi) => `<div class="uso-y" style="grid-row:${fi + 1}">${pinta(fi)}${fx}</div>` + BANDAS_USO.map((b, bi) =>
-    `<div class="uso-cel" style="grid-row:${fi + 1};grid-column:${bi + 3}">${uf.esferas.filter(e => e.fi === fi && e.banda === bi)
+  const nB = BANDAS_USO.length, col = fi => FX_CURTA.length - fi + 1, lin = bi => nB - bi;   // MF na coluna 2, 13+ na linha 1
+  const celulas = BANDAS_USO.map((b, bi) => `<div class="uso-y" style="grid-row:${lin(bi)}">${b[2]}</div>` + FX_CURTA.map((fx, fi) =>
+    `<div class="uso-cel" style="grid-row:${lin(bi)};grid-column:${col(fi)}">${uf.esferas.filter(e => e.fi === fi && e.banda === bi)
       .map(e => esf(e.nome, `${e.nome} · ${e.n} uso${e.n === 1 ? "" : "s"} no ${FAIXAS[fi]}`)).join("")}</div>`).join("")).join("");
-  const eixoX = `<div class="uso-x" style="grid-column:2">0</div>${BANDAS_USO.map((b, bi) => `<div class="uso-x" style="grid-column:${bi + 3}">${b[2]}</div>`).join("")}`;
+  const eixoX = FX_CURTA.map((fx, fi) => `<div class="uso-x" style="grid-row:${nB + 2};grid-column:${col(fi)}">${pinta(fi)}${fx}</div>`).join("");
   const nUsados = new Set(uf.esferas.map(e => e.nome)).size;
   // largura de cada coluna pela pior célula dela (raiz da contagem): coluna lotada ganha espaço e o gráfico fica mais baixo
-  const lot = BANDAS_USO.map((b, bi) => Math.max(0, ...FX_CURTA.map((x, fi) => uf.esferas.filter(e => e.fi === fi && e.banda === bi).length)));
-  const larg = n => Math.max(1, Math.sqrt(n)).toFixed(2);
-  const colunas = `40px minmax(48px, ${Math.max(1.2, Math.sqrt(sem.length / 3)).toFixed(2)}fr) ${lot.map(n => `minmax(26px, ${larg(n)}fr)`).join(" ")}`;
+  const lot = FX_CURTA.map((x, fi) => Math.max(0, ...BANDAS_USO.map((b, bi) => uf.esferas.filter(e => e.fi === fi && e.banda === bi).length)));
+  const colunas = `30px ${[...lot].reverse().map(n => `minmax(30px, ${Math.max(1, Math.sqrt(n)).toFixed(2)}fr)`).join(" ")}`;
   return `<div class="bloco"><h3>Uso × temperatura</h3>
     <div class="linha-flex uso-ctl"><div class="segmentos" role="tablist" aria-label="Período do uso">${USO_VER.map(([v, r]) =>
       `<button role="tab" data-uso-ver="${v}" aria-selected="${ver === v}">${r}</button>`).join("")}</div>
       <button class="btn sec peq" data-uso-nomes="${nomes ? "0" : "1"}" aria-pressed="${nomes}">Nomes</button></div>
     <div class="uso-rolar"><div class="uso-graf${nomes ? " com-nomes" : ""}" style="grid-template-columns:${colunas}">${celulas}
-      <div class="uso-sem" style="grid-row:1 / 7;grid-column:2">${sem.map(f => esf(f.nome, `${f.nome} · sem uso`, " sem")).join("") || `<span class="nota">—</span>`}</div>
+      <div class="uso-y" style="grid-row:${nB + 1}">0</div>
+      <div class="uso-sem" style="grid-row:${nB + 1};grid-column:2 / ${FX_CURTA.length + 2}">${sem.map(f => esf(f.nome, `${f.nome} · sem uso`, " sem")).join("") || `<span class="nota">—</span>`}</div>
       ${eixoX}</div></div>
-    <p class="uso-eixo">usos por faixa no período →</p>
-    <p class="nota">Cada esfera é um perfume numa faixa de temperatura (pela Temp do registro), na coluna de quantas vezes foi usado nela: o mesmo perfume aparece em cada faixa em que foi usado. ${nUsados} perfume${nUsados === 1 ? "" : "s"} com uso; <b>${sem.length}</b> ${ver === "E" ? "da camada custo" : "da grade"} sem uso (coluna 0, em cinza).${uf.semTemp ? ` ${uf.semTemp} uso${uf.semTemp === 1 ? "" : "s"} sem temperatura não aparece${uf.semTemp === 1 ? "" : "m"} no gráfico.` : ""} Toque numa esfera para abrir a ficha.</p>
+    <p class="uso-eixo">frio ← faixa de temperatura → quente</p>
+    <p class="nota">Cada esfera é um perfume numa faixa de temperatura (pela Temp do registro), na altura de quantas vezes foi usado nela: o mesmo perfume aparece em cada faixa em que foi usado. ${nUsados} perfume${nUsados === 1 ? "" : "s"} com uso; <b>${sem.length}</b> ${ver === "E" ? "da camada custo" : "da grade"} sem uso (linha 0, em cinza).${uf.semTemp ? ` ${uf.semTemp} uso${uf.semTemp === 1 ? "" : "s"} sem temperatura não aparece${uf.semTemp === 1 ? "" : "m"} no gráfico.` : ""} Toque numa esfera para abrir a ficha.</p>
   </div>`;
 }
 

@@ -811,14 +811,14 @@ select[disabled], input[readonly], textarea[readonly] { opacity: .75; }
 .uso-ctl { gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .uso-rolar { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
 .uso-graf { --e: 20px; display: grid; min-width: 320px; column-gap: 2px;
-  grid-template-columns: 40px minmax(48px, 1.2fr) repeat(6, minmax(26px, 1fr)); grid-template-rows: repeat(6, minmax(30px, auto)) auto; }
+  grid-template-columns: 30px repeat(6, minmax(30px, 1fr)); grid-template-rows: repeat(6, minmax(28px, auto)) auto auto; }
 .uso-graf.com-nomes { --e: 22px; min-width: 680px; }
-.uso-y { grid-column: 1; display: flex; align-items: center; gap: 2px; font: 600 11px var(--f); white-space: nowrap; color: var(--suave); border-right: 1px solid var(--suave); padding-right: 3px; }
-.uso-cel { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px; padding: 3px 0; border-bottom: .5px dashed var(--linha); }
-.uso-sem { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px; padding: 5px 2px; margin: 2px 2px 2px 0;
+.uso-y { grid-column: 1; display: flex; align-items: center; justify-content: flex-end; gap: 2px; font: 600 11px var(--f); white-space: nowrap; color: var(--suave); border-right: 1px solid var(--suave); padding-right: 3px; }
+.uso-cel { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px; padding: 3px 1px; border-bottom: .5px dashed var(--linha); border-right: .5px dashed var(--linha); }
+.uso-sem { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px; padding: 5px 4px; margin: 4px 0 2px 2px;
   background: color-mix(in srgb, var(--suave) 9%, transparent); border-radius: 10px; }
-.uso-x { grid-row: 7; text-align: center; white-space: nowrap; font: 600 10.5px var(--f); color: var(--suave); border-top: 1px solid var(--suave); padding-top: 4px; }
-.uso-eixo { text-align: right; font: 600 11px var(--f); color: var(--suave); margin: 2px 0 6px; }
+.uso-x { display: flex; justify-content: center; align-items: center; gap: 2px; text-align: center; white-space: nowrap; font: 600 10.5px var(--f); color: var(--suave); border-top: 1px solid var(--suave); padding-top: 4px; }
+.uso-eixo { text-align: center; font: 600 11px var(--f); color: var(--suave); margin: 2px 0 6px; }
 .uso-esf { all: unset; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; width: var(--e); }
 .uso-esf:focus-visible { outline: 2px solid var(--acento); border-radius: 50%; }
 .uso-esf .foto-ic, .uso-bola { width: var(--e) !important; height: var(--e) !important; }

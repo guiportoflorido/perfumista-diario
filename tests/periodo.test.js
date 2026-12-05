@@ -34,7 +34,7 @@ test("Hoje: slot da hora expandido; se o slot da hora já foi usado, abre o outr
   assert.equal(slotExpandido({ agoraH: 21, noiteH: 19.5, usadoM: true, usadoN: true }), "N");   // os dois usados: fica o da hora
 });
 
-test("Análises: gráfico Uso × temperatura — esfera na faixa × quantidade; sem uso na coluna 0; seletor Dia/Noite/Esporte", async () => {
+test("Análises: gráfico Uso × temperatura — faixa no X × quantidade no Y; sem uso na linha 0; seletor Dia/Noite/Esporte", async () => {
   const { telaAnalises } = await import("../app/telas.js");
   const f = (nome, camada = "grade") => ({ nome, casa: "X", tier: "A", arquetipo: "Rosal", camada, janelas: 3 });
   const frascos = [f("A"), f("B"), f("C", "custo")];
@@ -42,9 +42,9 @@ test("Análises: gráfico Uso × temperatura — esfera na faixa × quantidade; 
     { data: "2026-11-09", slot: "N2", perfume: "A", temp: "23" }, { data: "2026-11-10", slot: "E", perfume: "C", temp: "30" }];
   const base = { frascos, hist, hoje: "2026-11-11", fila: [], ajSpray: {}, janelas: new Map(), hr: { preset: "7" }, arqTag: x => x };
   const h = telaAnalises(base);
-  assert.match(h, /grid-row:3;grid-column:4">[^]*?data-ficha="A"/);          // Ameno, 2 usos (N e N2 em dias diferentes)
+  assert.match(h, /grid-row:5;grid-column:5">[^]*?data-ficha="A"/);          // Ameno, 2 usos (N e N2 em dias diferentes)
   assert.match(h, /class="uso-sem"[^]*?data-ficha="B"[^]*?<\/div>/);         // B usado fora do período: sem uso
-  assert.match(h, /grid-row:2;grid-column:3">[^]*?data-ficha="C"/);          // Esporte entra no Tudo (Quente, 1 uso)
+  assert.match(h, /grid-row:6;grid-column:6">[^]*?data-ficha="C"/);          // Esporte entra no Tudo (Quente, 1 uso)
   assert.doesNotMatch(h, /Esquecidos|<h3>Mais usados/);
   const e = telaAnalises({ ...base, usoVer: "E" });
   assert.match(e, /data-uso-ver="E" aria-selected="true"/);
