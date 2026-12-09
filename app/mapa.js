@@ -4,7 +4,7 @@
 // índice de chuva (hipótese do Claude). Cor = arquétipo, tamanho = tier. Linhas de hoje: T máxima e Td/chuva do dia.
 import { esc } from "./util.js";
 import { corArq } from "./icones.js";
-import { VER_RODA, porVer } from "./roda.js";
+import { VER_RODA, porVer, contaCamadas } from "./roda.js";
 
 const W = 900, H = 640, M = { l: 44, r: 16, t: 48, b: 40 };
 const TX = [6, 38];                                     // °C no eixo horizontal
@@ -80,15 +80,15 @@ export function mapaSVG(frascos, { vista = "td", hoje = {}, rotulos = "todos" } 
 
 /** Tela: seletor de eixo vertical e de rótulos, o mapa e a legenda. */
 export function telaMapa({ frascos, arquetipos = [], vista = "td", rotulos = "todos", hoje = {}, ver = "tudo" }) {
-  const conta = { custo: frascos.filter(f => f.camada === "custo").length, bia: frascos.filter(f => f.camada === "bia").length };
+  const conta = contaCamadas(frascos);
   const opsVer = VER_RODA.filter(([v]) => !(v in conta) || conta[v]);
   if (!opsVer.some(([v]) => v === ver)) ver = "tudo";
   const pv = porVer(frascos, ver), grade = [...pv.grade, ...pv.custo];
   const seg = (attr, atual, ops) => `<div class="segmentos mf-ver" role="tablist">${ops.map(([v, r]) => `<button role="tab" data-${attr}="${v}" aria-selected="${atual === v}">${r}</button>`).join("")}</div>`;
   const usados = new Set(grade.map(f => f.arquetipo));
-  const deQue = { tudo: "da grade e da camada custo", grade: "da grade", custo: "da camada custo", bia: "da Bia" }[ver];
+  const deQue = { tudo: "da grade e das camadas custo e Brasil", grade: "da grade", custo: "da camada custo", brasil: "da camada Brasil", bia: "da Bia" }[ver];
   return `<div class="bloco mapa-bloco">
-    ${opsVer.length > 2 ? seg("mapa-ver", ver, opsVer.map(([v, r]) => [v, conta[v] ? `${r} (${conta[v]})` : r])) : ""}
+    ${opsVer.length > 2 ? seg("mapa-ver", ver, opsVer.map(([v, r]) => [v, conta[v] ? `${r}<small>${conta[v]}</small>` : r])) : ""}
     <p class="nota">${grade.length} frascos ${deQue} pelo ponto térmico ideal (horizontal) e pelo ar que os favorece (vertical). Cor é o arquétipo, tamanho é o tier. Toque numa esfera para abrir a ficha.</p>
     ${seg("mapa-vista", vista, [["td", "Ponto de orvalho"], ["chuva", "Chuva"]])}
     ${seg("mapa-rot", rotulos, [["todos", "Todos os nomes"], ["S", "Só tier S"], ["nenhum", "Sem nomes"]])}
