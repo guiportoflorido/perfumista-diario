@@ -36,7 +36,7 @@ test("Roda: camada custo em círculos pontilhados no anel próprio do arquétipo
   const so = rodaSVG({ ...base, ver: "custo" });
   assert.deepEqual(pontos(so), ["Custo A"]); assert.doesNotMatch(so, /r-orb-S/);
   const t = telaRoda({ ...base, ver: "custo" });
-  assert.match(t, /data-roda-ver="custo" aria-selected="true">Só custo \(1\)/);
+  assert.match(t, /data-roda-ver="custo" aria-selected="true">Custo<small>1<\/small>/);
 });
 
 test("Camada Bia: aba Coleção aceita “Bia”; lista com selo e filtro próprio; roda e mapa só na opção Bia", async () => {
@@ -57,9 +57,26 @@ test("Camada Bia: aba Coleção aceita “Bia”; lista com selo e filtro própr
   assert.deepEqual(pontos(rodaSVG(base)), ["Custo A", "Grade S"]);   // “Grade e custo” sem a Bia
   assert.deepEqual(pontos(rodaSVG({ ...base, ver: "bia" })), ["Delina"]);
   const t = telaRoda(base);
-  assert.match(t, />Grade e custo</); assert.match(t, />Bia \(1\)</); assert.doesNotMatch(t, /Grade, custo e Bia/);
+  assert.match(t, />Grade \+ Custo \+ Brasil</); assert.doesNotMatch(t, /data-roda-ver="brasil"/);   // sem frasco Brasil, sem a opção assert.match(t, />Bia<small>1<\/small></); assert.doesNotMatch(t, /Grade, custo e Bia/);
   const { telaMapa } = await import("../app/mapa.js");
   const mb = telaMapa({ frascos: todos.map(f => ({ ideal: 20, chuva: 0, ...f })), ver: "bia" });
   assert.deepEqual([...mb.matchAll(/data-ficha="([^"]+)"/g)].map(m => m[1]), ["Delina"]);
-  assert.match(mb, /data-mapa-ver="bia" aria-selected="true">Bia \(1\)/);
+  assert.match(mb, /data-mapa-ver="bia" aria-selected="true">Bia<small>1<\/small>/);
+});
+
+test("Camada Brasil separada no seletor da roda e do mapa: Grade + Custo + Brasil · Grade · Custo · Brasil · Bia", async () => {
+  const { rodaSVG, telaRoda } = await import("../app/roda.js");
+  const custo = frascos.find(f => f.nome === "Custo A"), br = { ...custo, nome: "Brasil B", brasil: true }, todos = [...frascos, br];
+  const base = { frascos: todos, arquetipos: [{ nome: "Monge", cor: "#123" }], gaps: [], verGaps: false, usosPor: new Map() };
+  const pontos = h => [...h.matchAll(/data-fr="([^"]+)"/g)].map(m => m[1]).sort();
+  assert.deepEqual(pontos(rodaSVG(base)), ["Brasil B", "Custo A", "Grade S"]);
+  assert.deepEqual(pontos(rodaSVG({ ...base, ver: "custo" })), ["Custo A"]);
+  assert.deepEqual(pontos(rodaSVG({ ...base, ver: "brasil" })), ["Brasil B"]);
+  assert.match(rodaSVG(base), /class="r-fr r-custo r-brasil" data-fr="Brasil B"/);
+  const t = telaRoda(base);
+  assert.deepEqual([...t.matchAll(/data-roda-ver="(\w+)"/g)].map(m => m[1]), ["tudo", "grade", "custo", "brasil"]);
+  assert.match(t, />Custo<small>1<\/small></); assert.match(t, />Brasil<small>1<\/small></);
+  const { telaMapa } = await import("../app/mapa.js");
+  const mb = telaMapa({ frascos: todos.map(f => ({ ideal: 20, chuva: 0, ...f })), ver: "brasil" });
+  assert.deepEqual([...mb.matchAll(/data-ficha="([^"]+)"/g)].map(m => m[1]), ["Brasil B"]);
 });
