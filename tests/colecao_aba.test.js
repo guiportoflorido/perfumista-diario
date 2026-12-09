@@ -42,3 +42,14 @@ test("linha inativa sai; linha inválida vira aviso com o número da linha", () 
   assert.equal(lerAptidao("Lazer 3 · Esporte 2"), null);
   assert.deepEqual(juntarFichas({ A: { leitura: "x", perfil: "p" } }, { A: { leitura: "", perfil: "q" } }).A, { leitura: "x", perfil: "q" });
 });
+
+test("camada Brasil funciona como a camada custo (fora do playbook e do Dia/Noite), com selo próprio", async () => {
+  const { camadaDe } = await import("../app/telas.js");
+  const f = frascos.find(x => x.camada === "grade" && x.tier !== "D"), l = [...linha(f)];
+  l[COLS_COLECAO.indexOf("Camada")] = "Brasil";
+  const r = deLinhasColecao([COLS_COLECAO, l], { janelas: janelasPorFrasco(playbook) });
+  assert.deepEqual(r.avisos, []);
+  const g = r.frascos[0];
+  assert.equal(g.camada, "custo"); assert.equal(g.brasil, true); assert.equal(g.janelas, null);
+  assert.equal(camadaDe(g), "brasil");
+});

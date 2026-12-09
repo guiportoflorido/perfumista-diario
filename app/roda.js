@@ -57,7 +57,7 @@ export function rodaSVG({ frascos, arquetipos, gaps, verGaps, usosPor, ver = "tu
   }
   const ponto = (f, a, i, x, y, raio, extra, d) => {
     const usos = usosPor?.get(f.nome) || 0, eCusto = f.camada === "custo";
-    return `<g class="r-fr${eCusto ? " r-custo" : ""}" data-fr="${esc(f.nome)}" style="transform-origin:${f1(x)}px ${f1(y)}px" role="button" tabindex="0" aria-label="${esc(f.nome)}, tier ${f.tier}${eCusto ? ", camada custo" : ""}">
+    return `<g class="r-fr${eCusto ? " r-custo" : ""}" data-fr="${esc(f.nome)}" style="transform-origin:${f1(x)}px ${f1(y)}px" role="button" tabindex="0" aria-label="${esc(f.nome)}, tier ${f.tier}${eCusto ? (f.brasil ? ", camada Brasil" : ", camada custo") : ""}">
           <circle class="r-hit" cx="${f1(x)}" cy="${f1(y)}" r="26"/>
           <circle cx="${f1(x)}" cy="${f1(y)}" r="${raio + Math.min(usos, 6) * extra}" fill="${a.cor}" class="r-ponto" style="--d:${d}ms${eCusto ? `;stroke:${a.cor}` : ""}"/></g>`;   // custo: contorno pontilhado na cor do arquétipo
   };
