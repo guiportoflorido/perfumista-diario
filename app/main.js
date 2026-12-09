@@ -13,7 +13,7 @@ import { deLinhasColecao, juntarFichas } from "./colecao.js";
 import { gerarPlaybook, comparar } from "./playbook.js";
 import { renomearFrascos, renomearFichas, renomearPlaybook } from "./nomes.js";
 import { telaMapa } from "./mapa.js";
-import { ROT_OC, OCAS_REGISTRO, ordsDe, tocarOrd, mudarOrds, slotNome, slotBase, slotIcone, opcoesSlot, slotExpandido } from "./util.js";
+import { ROT_OC, OCAS_REGISTRO, ordsDe, tocarOrd, mudarOrds, slotNome, slotBase, slotIcone, opcoesSlot, slotExpandido, listaFiltro } from "./util.js";
 import { definirCores, arqTag, arqIcone, corArq, humorDoSlot, humorSVG } from "./icones.js";
 import { confete, ceuHTML, abrirRoleta, animarSpray, nomeDoDia, definirMateriais, ativarChacoalho, pedirMovimento, movimentoPedePermissao } from "./diversao.js";
 import { chave as mercadoChave, telaMercado, fichaEditavel, camposAlterados, baseComTiers, deLinhas, linhasParaCriar, cachePlanilha, baixarMercado, criarNaPlanilha, editarNaPlanilha, adicionarNaPlanilha, removerNaPlanilha, fotoNoCache } from "./mercado.js";
@@ -26,7 +26,7 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.71";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.72";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -247,7 +247,7 @@ function render() {
     elo: S.aba === "colecao" ? elo(duelosTodos(), S.frascosAtivos) : null,
     wrapped: S.aba === "historico" ? blocoWrapped() : "",
     duelos: S.aba === "analises" ? (() => { const ds = duelosTodos(); return blocoDuelos(elo(ds, S.frascosAtivos), S.frascosAtivos, ds.length); })() : "",
-    amostras: S.aba === "colecao" ? amostrasEmMaos() : null };
+    amostras: S.aba === "colecao" ? amostrasEmMaos() : null, multiAberto: S.multiAberto };
   // mesma aba: guarda rolagem da página, das tabelas e painéis abertos para restaurar depois de redesenhar
   const antes = trocouAba ? null : {
     y: window.scrollY,
@@ -1198,8 +1198,13 @@ function mudarDia(fn) { const d = estadoDia(); fn(d); salvarDia(d); recalcular()
 document.addEventListener("click", async e => {
   if (e.target.closest("label.ed, select[data-ed], select[data-am-status], select[data-am-dono]")) return;   // seletores na linha: não abrir a ficha
   if (e.target.closest("label")?.querySelector("input[data-foto]")) return;   // seletor de foto: o navegador abre a câmera/galeria
+  if (S.multiAberto && !e.target.closest("details.multi")) { S.multiAberto = null; document.querySelectorAll("details.multi[open]").forEach(d => { d.open = false; }); }
   const b = e.target.closest("button, [data-fechar], [data-ficha], [data-merc], [data-amostra]");
   if (!b) return;
+  if (b.dataset.multiLimpar) {   // "Limpar" dentro de um filtro de múltipla escolha (col-casa → campo casa)
+    const k = b.dataset.multiLimpar.replace(/^col-/, "");
+    S.filtro = { ...S.filtro, [k]: [] }; S.multiAberto = null; gravar("filtro", S.filtro); render(); return;
+  }
   if (b.id === "seloGrade") { irPara("ajustes"); render(); window.scrollTo(0, 0); setTimeout(() => $("#avisosTiers")?.scrollIntoView({ block: "center" }), 50); return; }
   if (b.closest("#abas")) { const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); render(); window.scrollTo(0, 0); return; }
   if (b.dataset.subGrupo) {   // trocar de sub-aba sem rolar para o topo
@@ -1317,7 +1322,7 @@ document.addEventListener("click", async e => {
     if (S.mf.ver === "amostras") { S.am = { ords: S.am.ords }; gravar("am", S.am); }
     render();
   }
-  else if (acao === "col-limpar") { S.filtro = { ords: S.filtro.ords }; gravar("filtro", S.filtro); render(); }
+  else if (acao === "col-limpar") { S.filtro = { ords: S.filtro.ords }; S.multiAberto = null; gravar("filtro", S.filtro); render(); }
   else if (acao === "am-limpar") { S.am = { ords: S.am.ords }; gravar("am", S.am); render(); }
   else if (acao === "ler-planilha") {
     const m = $("#lerMsg"); m.textContent = "Lendo a planilha…";
@@ -1365,12 +1370,25 @@ document.addEventListener("change", e => {
   if (el.dataset.ordSel) { mudarOrdem(el.dataset.ordSel, Number(el.dataset.n), { k: el.value }); return; }
   if (el.id === "hr-de" || el.id === "hr-ate") { S.hr = { ...S.hr, [el.id === "hr-de" ? "de" : "ate"]: el.value }; gravar("hr", S.hr); render(); return; }
   if (/^mf-(posse|arq|wish|casa|tier|am)$/.test(el.id || "")) { S.mf = { ...S.mf, [el.id.slice(3)]: el.value }; S.mfLimite = 60; gravar("mf", S.mf); render(); return; }
+  if (el.dataset.multiCol) {   // filtro de múltipla escolha da Coleção: marca/desmarca e mantém o campo aberto
+    const k = el.dataset.multiCol, s = new Set(listaFiltro(S.filtro[k]));
+    if (el.checked) s.add(el.value); else s.delete(el.value);
+    S.filtro = { ...S.filtro, [k]: [...s] }; S.multiAberto = `col-${k}`; gravar("filtro", S.filtro); render(); return;
+  }
   if (/^col-(arq|faixa|oc|casa|tier|eixo|am|camada)$/.test(el.id || "")) { S.filtro = { ...S.filtro, [el.id.slice(4)]: el.value }; gravar("filtro", S.filtro); render(); return; }
   if (el.id === "wr-mes") { S.wrMes = el.value; render(); return; }
   if (el.id === "aj-chacoalhar") { gravar("chacoalhar", el.checked); cuidarChacoalho(); toast(el.checked ? "Chacoalhar ligado." : "Chacoalhar desligado."); return; }
   if (el.id === "testar") mudarDia(d => { d.testar = el.value.trim(); });
   if (el.id === "roupa") mudarDia(d => { d.roupa = el.value.trim(); });
 });
+
+// filtro de múltipla escolha: um aberto por vez; lembra qual está aberto para reabrir depois do render
+document.addEventListener("toggle", e => {
+  const d = e.target;
+  if (!d.matches?.("details.multi")) return;
+  if (d.open) { S.multiAberto = d.dataset.multi; document.querySelectorAll("details.multi[open]").forEach(o => { if (o !== d) o.open = false; }); }
+  else if (S.multiAberto === d.dataset.multi) S.multiAberto = null;
+}, true);
 
 document.addEventListener("input", e => {
   if (e.target.id === "col-q") { S.filtro = { ...S.filtro, q: e.target.value }; gravar("filtro", S.filtro); render(); }

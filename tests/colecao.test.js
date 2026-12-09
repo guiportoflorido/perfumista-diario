@@ -80,3 +80,15 @@ test("Camada Brasil separada no seletor da roda e do mapa: Grade + Custo + Brasi
   const mb = telaMapa({ frascos: todos.map(f => ({ ideal: 20, chuva: 0, ...f })), ver: "brasil" });
   assert.deepEqual([...mb.matchAll(/data-ficha="([^"]+)"/g)].map(m => m[1]), ["Brasil B"]);
 });
+
+test("Filtros da lista com múltipla escolha: várias camadas e várias casas (ou dentro do campo, e entre campos)", () => {
+  assert.deepEqual(nomes(telaColecao(ctx({ camada: ["grade", "custo"] }))), ["Grade S", "Custo A"]);
+  assert.deepEqual(nomes(telaColecao(ctx({ casa: ["Casa Grade S", "Casa Bedouin"] }))), ["Grade S", "Bedouin"]);
+  assert.deepEqual(nomes(telaColecao(ctx({ camada: ["grade", "custo"], casa: ["Casa Grade S", "Casa Bedouin"] }))), ["Grade S"]);
+  assert.deepEqual(nomes(telaColecao(ctx({ camada: [] }))), ["Grade S", "Custo A", "Bedouin"]);   // nada marcado = todas
+  const h = telaColecao({ ...ctx({ camada: ["grade", "custo"] }), multiAberto: "col-camada" });
+  assert.match(h, /data-multi="col-camada" open>\s*<summary[^>]*>Grade, Custo<\/summary>/);
+  assert.match(h, /data-multi-col="camada" value="custo" checked/);
+  assert.match(h, /data-multi-limpar="col-camada"/);
+  assert.match(h, /data-acao="col-limpar"/);
+});

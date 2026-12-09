@@ -1,7 +1,7 @@
 // telas.js — Coleção, Playbook, Histórico e Análises. Recebem o contexto pronto do main.js e devolvem HTML.
 import { FAIXAS, faixaIdx } from "../engine/index.js";
 import { nomeDoDia } from "./diversao.js";
-import { esc, ROT_OC, OCAS_TODAS, pinta, faixaHTML, nf, tierHTML, slotNome, slotIcone, md, ordsDe, compararMulti, cmpValor, cabOrd, painelOrd, OPC_AMOSTRA, passaAmostra, temFiltro } from "./util.js";
+import { esc, ROT_OC, OCAS_TODAS, pinta, faixaHTML, nf, tierHTML, slotNome, slotIcone, md, ordsDe, compararMulti, cmpValor, cabOrd, painelOrd, OPC_AMOSTRA, passaAmostra, temFiltro, listaFiltro, multiSel } from "./util.js";
 import { chave } from "./mercado.js";
 import { contagens, agrupar, rankingSemUso, rankingFaixaPeriodo, PERIODOS_FAIXA, usoPorFaixa, BANDAS_USO, daGrade, calibracao, deAnalise, ehUso, notaPorFrascoFaixa, aderenciaPlaybook, concentracao, usoPorTier, porDiaSemana, constancia, sobrevivencia } from "./estatisticas.js";
 import { arqIcone, corArq, ARQ_PATHS } from "./icones.js";
@@ -11,7 +11,7 @@ const TIERS = ["S", "A", "B", "C"];
 export const FILTROS_COL = ["q", "tier", "eixo", "arq", "faixa", "oc", "casa", "am", "camada"];
 // camada do frasco: grade (playbook), custo (só academia/corrida), fora da grade (tier D) ou Bia (frasco dela: só Coleção, roda e mapa)
 export const camadaDe = f => (f.camada === "bia" ? "bia" : f.brasil ? "brasil" : f.camada === "custo" ? "custo" : f.tier === "D" ? "fora" : "grade");
-const CAMADAS = [["", "Todas"], ["grade", "Grade"], ["custo", "Camada custo"], ["brasil", "Camada Brasil"], ["fora", "Fora da grade (D)"], ["bia", "Bia"]];
+const CAMADAS = [["grade", "Grade"], ["custo", "Custo"], ["brasil", "Brasil"], ["fora", "Fora da grade (D)"], ["bia", "Bia"]];
 const TIERS_ORD = ["S", "A", "B", "C", "D"];
 const EIXOS = { P: "P · seco-mineral", S: "S · ambarado-doce", F: "F · fora do eixo" };
 const opt = (v, rot, atual) => `<option value="${esc(v)}" ${String(atual) === String(v) ? "selected" : ""}>${esc(rot)}</option>`;
@@ -30,39 +30,36 @@ function ordenarColecao(linhas, ords) {
   return [...linhas].sort(compararMulti(ords, (k, a, b) => cmpValor(v(k, a), v(k, b)), padrao));
 }
 
-export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqTag, amostras = null, elo = null }) {
+export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqTag, amostras = null, elo = null, multiAberto = null }) {
   const c = contagens(hist, frascos, hoje, { todos: true });
   const nCam = k => frascos.filter(f => camadaDe(f) === k).length;
   const arqs = [...new Set(frascos.map(f => f.arquetipo))].sort((a, b) => a.localeCompare(b));
   const q = (filtro.q || "").toLowerCase();
-  const recorte = filtro.faixa !== "" && filtro.faixa != null || filtro.oc;
+  // filtros de múltipla escolha: dentro de um campo vale qualquer opção marcada (ou); entre campos, todos (e)
+  const sel = Object.fromEntries(["camada", "tier", "eixo", "arq", "casa", "faixa", "oc"].map(k => [k, listaFiltro(filtro[k])]));
+  const passa = (k, v) => !sel[k].length || sel[k].includes(String(v));
+  const recorte = sel.faixa.length > 0 || sel.oc.length > 0;
   const filtrados = frascos.filter(f => {
-    if (filtro.camada && camadaDe(f) !== filtro.camada) return false;
-    if (filtro.tier && f.tier !== filtro.tier) return false;
-    if (filtro.eixo && f.eixo !== filtro.eixo) return false;
-    if (filtro.arq && f.arquetipo !== filtro.arq) return false;
-    if (filtro.casa && f.casa !== filtro.casa) return false;
+    if (!passa("camada", camadaDe(f)) || !passa("tier", f.tier) || !passa("eixo", f.eixo) || !passa("arq", f.arquetipo) || !passa("casa", f.casa)) return false;
     if (filtro.am && !passaAmostra(filtro.am, amostras?.get(chave(f.casa, f.nome)))) return false;
-    if (recorte) {
-      const js = janelas.get(f.nome) || [];
-      if (!js.some(j => (filtro.faixa === "" || filtro.faixa == null || j.faixaIdx === Number(filtro.faixa)) && (!filtro.oc || j.ocasiao === filtro.oc))) return false;
-    }
+    if (recorte && !(janelas.get(f.nome) || []).some(j => passa("faixa", j.faixaIdx) && passa("oc", j.ocasiao))) return false;
     if (q && !`${f.nome} ${f.casa} ${f.arquetipo}`.toLowerCase().includes(q)) return false;
     return true;
   }).map(f => ({ f, k: c.por.get(f.nome), e: elo?.get(f.nome) }));
   const ords = ordsDe(filtro, "tier");
   const linhas = ordenarColecao(filtrados, ords);
   const th = ([k, r]) => `<th class="cc-${k}" scope="col">${cabOrd(k, r, ords, "col-ord")}</th>`;
+  const ms = (k, rot, ops, todos = "Todos") => multiSel("col", k, rot, ops, filtro[k], { todos, aberto: multiAberto });
   return `<div class="bloco">
     <input type="search" id="col-q" placeholder="Buscar frasco, casa ou arquétipo" value="${esc(filtro.q || "")}" aria-label="Buscar">
     <div class="campos">
-      <label>Camada<select id="col-camada">${CAMADAS.map(([v, r]) => opt(v, r, filtro.camada)).join("")}</select></label>
-      <label>Casa<select id="col-casa">${opt("", "Todas", filtro.casa)}${[...new Set(frascos.map(f => f.casa))].sort((a, b) => a.localeCompare(b, "pt")).map(c => opt(c, c, filtro.casa)).join("")}</select></label>
-      <label>Tier<select id="col-tier">${opt("", "Todos", filtro.tier)}${TIERS_ORD.map(t => opt(t, `Tier ${t}`, filtro.tier)).join("")}</select></label>
-      <label>Eixo<select id="col-eixo">${opt("", "Todos", filtro.eixo)}${Object.entries(EIXOS).map(([k, r]) => opt(k, r, filtro.eixo)).join("")}</select></label>
-      <label>Arquétipo<select id="col-arq">${opt("", "Todos", filtro.arq)}${arqs.map(a => opt(a, a, filtro.arq)).join("")}</select></label>
-      <label>Faixa<select id="col-faixa">${opt("", "Todas", filtro.faixa ?? "")}${FAIXAS.map((x, i) => opt(i, x, filtro.faixa ?? "")).join("")}</select></label>
-      <label>Ocasião<select id="col-oc">${opt("", "Todas", filtro.oc)}${OCAS_TODAS.map(o => opt(o, ROT_OC[o], filtro.oc)).join("")}</select></label>
+      ${ms("camada", "Camada", CAMADAS.filter(([k]) => nCam(k)), "Todas")}
+      ${ms("casa", "Casa", [...new Set(frascos.map(f => f.casa))].sort((a, b) => a.localeCompare(b, "pt")).map(c => [c, c]), "Todas")}
+      ${ms("tier", "Tier", TIERS_ORD.map(t => [t, `Tier ${t}`]))}
+      ${ms("eixo", "Eixo", Object.entries(EIXOS))}
+      ${ms("arq", "Arquétipo", arqs.map(a => [a, a]))}
+      ${ms("faixa", "Faixa", FAIXAS.map((x, i) => [String(i), x]), "Todas")}
+      ${ms("oc", "Ocasião", OCAS_TODAS.map(o => [o, ROT_OC[o]]), "Todas")}
       ${amostras ? `<label>Amostra<select id="col-am">${OPC_AMOSTRA.map(([v, r]) => opt(v, r, filtro.am)).join("")}</select></label>` : ""}
     </div>
     <p class="nota">${linhas.length} de ${frascos.length} frascos (grade ${nCam("grade")} · custo ${nCam("custo")}${nCam("brasil") ? ` · Brasil ${nCam("brasil")}` : ""} · fora da grade ${nCam("fora")}${nCam("bia") ? ` · Bia ${nCam("bia")}` : ""})${recorte ? " com janela no playbook nesse recorte" : ""} · ${TIERS_ORD.map(t => `${t} ${frascos.filter(f => f.tier === t).length}`).join(" · ")}.${temFiltro(filtro, FILTROS_COL) ? ` <button class="btn sec peq" data-acao="col-limpar">Limpar filtros</button>` : ""}</p>

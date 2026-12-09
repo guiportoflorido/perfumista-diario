@@ -173,6 +173,21 @@ details.pq > summary::after { display: inline-block; width: 5px; height: 5px; ma
 .campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
 .campos label, .campo { display: flex; flex-direction: column; gap: 5px; font: 600 12.5px var(--f); color: var(--suave); min-width: 0; }
 .campos .largo { grid-column: 1 / -1; }
+/* filtro de múltipla escolha (util.multiSel): parece um select; aberto, ocupa a linha inteira e empurra o resto para baixo */
+.campo-multi:has(details[open]) { grid-column: 1 / -1; }
+.multi > summary { list-style: none; cursor: pointer; background: var(--afund); border-radius: var(--r-p); padding: 11px 30px 11px 12px; font: 16px var(--f-texto);
+  color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+.multi > summary::-webkit-details-marker { display: none; }
+.multi > summary::after { content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+  border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.multi[open] > summary::after { transform: rotate(-135deg); margin-top: -2px; }
+.multi.ativo > summary { box-shadow: inset 0 0 0 1.5px var(--acento); }
+.multi-ops { margin-top: 4px; max-height: 300px; overflow: auto; background: var(--sup); border-radius: var(--r-p); box-shadow: 0 4px 18px rgba(0, 0, 0, .14);
+  padding: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.campos .multi-ops label { flex-direction: row; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 8px; font: 15px var(--f-texto); color: var(--tinta); cursor: pointer; }
+.campos .multi-ops label:hover { background: var(--afund); }
+.multi-ops input { flex-shrink: 0; }
+.multi-ops .btn { grid-column: 1 / -1; margin: 6px 4px 2px; justify-self: start; }
 input, select, textarea { background: var(--afund); border: 0; border-radius: var(--r-p); padding: 11px 12px; font: 16px var(--f-texto); min-width: 0; width: 100%; color: var(--tinta); }
 input[type="checkbox"] { width: auto; accent-color: var(--acento); transform: scale(1.2); }
 textarea { font: 15px/1.45 var(--f-texto); resize: vertical; }
