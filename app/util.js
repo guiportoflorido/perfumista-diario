@@ -105,7 +105,21 @@ export function passaAmostra(v, donos) {
   const tem = Boolean(donos && donos.size);
   return v === "tem" ? tem : v === "nao" ? !tem : v === "gui" ? Boolean(donos?.has("Gui")) : v === "bia" ? Boolean(donos?.has("Bia")) : true;
 }
-export const temFiltro = (f, chaves) => chaves.some(k => f[k] !== undefined && f[k] !== null && f[k] !== "");
+export const temFiltro = (f, chaves) => chaves.some(k => (Array.isArray(f[k]) ? f[k].length > 0 : f[k] !== undefined && f[k] !== null && f[k] !== ""));
+
+// ───────────────────────── filtro de múltipla escolha ─────────────────────────
+/** Valor de filtro → lista de strings (aceita o formato antigo, de um valor só: "" = todos). */
+export const listaFiltro = v => (Array.isArray(v) ? v.map(String) : v === "" || v == null ? [] : [String(v)]);
+/** Campo de filtro com várias opções marcáveis: um <details> com caixas de seleção (nenhuma marcada = todos).
+ *  grupo: prefixo do data-* (ex.: "col" → data-multi-col="casa"); aberto: chave "grupo-campo" que fica aberta após o render. */
+export function multiSel(grupo, chave, rotulo, opcoes, sel, { todos = "Todos", aberto = null } = {}) {
+  const s = listaFiltro(sel), nomes = opcoes.filter(([v]) => s.includes(String(v))).map(([, r]) => r), id = `${grupo}-${chave}`;
+  const resumo = !nomes.length ? todos : nomes.length <= 2 ? nomes.join(", ") : `${nomes[0]} +${nomes.length - 1}`;
+  return `<div class="campo campo-multi"><span>${esc(rotulo)}</span><details class="multi${nomes.length ? " ativo" : ""}" data-multi="${id}"${aberto === id ? " open" : ""}>
+    <summary aria-label="${esc(rotulo)}: ${esc(nomes.join(", ") || todos)}">${esc(resumo)}</summary><div class="multi-ops">${opcoes.map(([v, r]) =>
+      `<label><input type="checkbox" data-multi-${grupo}="${esc(chave)}" value="${esc(v)}"${s.includes(String(v)) ? " checked" : ""}> ${esc(r)}</label>`).join("")}
+    ${s.length ? `<button class="btn sec peq" data-multi-limpar="${id}">Limpar ${esc(rotulo.toLowerCase())}</button>` : ""}</div></details></div>`;
+}
 
 // ───────────────────────── Hoje: qual slot abre expandido ─────────────────────────
 /** "N" a partir da hora da aplicação da noite (Ajustes), senão "M". Se o slot da hora já tem registro no dia e o outro
