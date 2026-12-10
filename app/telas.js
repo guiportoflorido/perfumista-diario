@@ -5,7 +5,7 @@ import { esc, ROT_OC, OCAS_TODAS, pinta, faixaHTML, nf, tierHTML, slotNome, slot
 import { chave } from "./mercado.js";
 import { contagens, agrupar, rankingSemUso, rankingFaixaPeriodo, PERIODOS_FAIXA, usoPorFaixa, BANDAS_USO, daGrade, calibracao, deAnalise, ehUso, notaPorFrascoFaixa, aderenciaPlaybook, concentracao, usoPorTier, porDiaSemana, constancia, sobrevivencia } from "./estatisticas.js";
 import { arqIcone, corArq, ARQ_PATHS } from "./icones.js";
-import { dadosMandala, blocoMandala, dadosTermometro, blocoTermometro, dadosRio, blocoRio, dadosDiaNoite, blocoDiaNoite } from "./graficos.js";
+import { dadosMandala, blocoMandala, ocasioesMandala, dadosTermometro, blocoTermometro, dadosRio, blocoRio, dadosDiaNoite, blocoDiaNoite } from "./graficos.js";
 
 const TIERS = ["S", "A", "B", "C"];
 export const FILTROS_COL = ["q", "tier", "eixo", "arq", "faixa", "oc", "casa", "am", "camada"];
@@ -228,7 +228,7 @@ function graficoUso({ hist, frascos, ver = "tudo", nomes = false, iconeNome = nu
   </div>`;
 }
 
-export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "", iconeNome = null, usoVer = "tudo", usoNomes = false }) {
+export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "", iconeNome = null, usoVer = "tudo", usoNomes = false }) {
   const preset = hr.preset || "tudo";
   const { de, ate } = periodo(preset, hoje, hr.de, hr.ate);
   const dentro = r => (!de || r.data >= de) && r.data <= ate;
@@ -266,7 +266,8 @@ export function telaAnalises({ mdPer = "tudo", arquetipos = [], frascos, hist: h
   ${!doPeriodo && c.cobertura < 90 ? `<p class="nota">Diário com menos de 90 dias: não serve ainda para conclusões de desbaste sobre os B.</p>` : ""}
 
   ${(() => { const g = frascos.filter(f => f.camada === "grade" && f.tier !== "D");
-    return (arquetipos.length ? blocoMandala(dadosMandala(arquetipos, g, c.por, mdPer), mdPer) : "") + blocoTermometro(dadosTermometro(hist, g))
+    const ocs = ocasioesMandala(hist, g, mdPer), oc = ocs.some(([o]) => o === mdOc) ? mdOc : "";   // ocasião que não existe no recorte volta para todas
+    return (arquetipos.length ? blocoMandala(dadosMandala(arquetipos, g, c.por, mdPer, { oc, hist }), mdPer, { oc, ocs }) : "") + blocoTermometro(dadosTermometro(hist, g))
       + blocoDiaNoite(dadosDiaNoite(hist, g)) + (arquetipos.length ? blocoRio(dadosRio(hist, g), arquetipos) : ""); })()}
 
   ${cons ? `<div class="bloco"><h3>Constância do diário</h3>
