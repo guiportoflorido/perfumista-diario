@@ -283,6 +283,7 @@ details.fora > summary { font: 500 13.5px var(--f); color: var(--suave); }
 .roda .r-brasil .r-ponto { stroke-dasharray: 10 5; stroke-linecap: butt; }   /* camada Brasil: tracejado (custo: pontilhado) */
 .roda .r-orb-custo { stroke-dasharray: 1.5 7; stroke-linecap: round; stroke-opacity: .5; }
 .roda-ver, .md-per, .mf-ver { margin: 0 auto 6px; max-width: 420px; }
+.md-oc { justify-content: center; margin: 4px 0 6px; }
 .roda-ver, .mf-ver { grid-auto-columns: auto; }
 .roda-ver button, .mf-ver button { padding: 6px 7px; font-size: 12.5px; line-height: 1.2; align-self: stretch; display: grid; place-content: center; }
 .roda-ver small, .mf-ver small { display: block; font: 500 10.5px var(--f); opacity: .8; }

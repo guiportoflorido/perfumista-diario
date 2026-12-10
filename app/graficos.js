@@ -1,7 +1,9 @@
 // graficos.js — análises gráficas da aba Análises, em SVG feito à mão (sem biblioteca, funciona offline):
 // mandala dos arquétipos (sua forma), termômetro de uso, rio de arquétipos por semana e Dia → Noite.
 // Funções puras: recebem dados já recortados no período e devolvem HTML/SVG. Cores dos arquétipos via corArq.
-import { esc } from "./util.js";
+import { esc, ROT_OC } from "./util.js";
+import { ocasiaoCod } from "./estatisticas.js";
+import { OCASIOES } from "../engine/index.js";
 import { corArq, arqIconeSVG } from "./icones.js";
 import { faixaIdx } from "../engine/index.js";
 
@@ -15,12 +17,27 @@ export const TRANSBORDA = 7;   // frascos no mesmo arquétipo a partir dos quais
 
 export const PER_MANDALA = [["tudo", "Dia e Noite"], ["M", "Dia"], ["N", "Noite"]];
 
-/** Dados da mandala: por arquétipo, frascos da grade e usos no período (contagens.por). per = "tudo" | "M" (Dia, M/M2) | "N" (Noite, N/N2). */
-export function dadosMandala(arquetipos, frascos, por, per = "tudo") {
+const doPer = (r, per) => per !== "M" && per !== "N" || r.slot?.[0] === per;
+/** Ocasiões registradas no período e no recorte Dia/Noite, com quantos usos de frascos da grade: [[código, n]] na ordem do motor.
+ *  É a lista do seletor de ocasião da mandala (só aparece combinação que existe no diário). */
+export function ocasioesMandala(hist, frascos, per = "tudo") {
+  const nomes = new Set(frascos.map(f => f.nome)), n = new Map();
+  for (const r of hist) {
+    const oc = ocasiaoCod(r.ocasiao);
+    if (oc && nomes.has(r.perfume) && doPer(r, per)) n.set(oc, (n.get(oc) || 0) + 1);
+  }
+  return OCASIOES.filter(o => n.has(o)).map(o => [o, n.get(o)]);
+}
+
+/** Dados da mandala: por arquétipo, frascos da grade e usos no período (contagens.por). per = "tudo" | "M" (Dia, M/M2) | "N" (Noite, N/N2).
+ *  Com ocasião (oc = código do motor, ex. "T.Inf"), os usos saem do histórico: período × ocasião combinados. */
+export function dadosMandala(arquetipos, frascos, por, per = "tudo", { oc = "", hist = [] } = {}) {
   const campo = per === "M" || per === "N" ? per : "n";
+  const porOc = new Map();
+  if (oc) for (const r of hist) if (doPer(r, per) && ocasiaoCod(r.ocasiao) === oc) porOc.set(r.perfume, (porOc.get(r.perfume) || 0) + 1);
   return arquetipos.map(a => {
     const fs = frascos.filter(f => f.arquetipo === a.nome);
-    const usos = fs.reduce((s, f) => s + (por.get(f.nome)?.[campo] || 0), 0);
+    const usos = fs.reduce((s, f) => s + (oc ? porOc.get(f.nome) || 0 : por.get(f.nome)?.[campo] || 0), 0);
     return { nome: a.nome, cor: a.cor, frascos: fs.length, usos };
   });
 }
@@ -59,9 +76,10 @@ export function mandalaSVG(dados) {
   return `<svg class="mandala" viewBox="-20 -20 ${W + 40} ${W + 40}" role="img" aria-label="Mandala dos arquétipos: forma dourada = uso no período, contorno tracejado = coleção">${partes.join("")}</svg>`;
 }
 
-/** Bloco completo da mandala com os selos, o seletor Dia/Noite e a leitura em texto. */
-export function blocoMandala(dados, per = "tudo") {
-  const quando = { tudo: "no período", M: "de Dia no período", N: "de Noite no período" }[per] || "no período";
+/** Bloco completo da mandala com os selos, o seletor Dia/Noite, o de ocasião (combinados) e a leitura em texto.
+ *  ocs = ocasioesMandala(...) do recorte Dia/Noite atual; oc = ocasião escolhida ("" = todas). */
+export function blocoMandala(dados, per = "tudo", { oc = "", ocs = [] } = {}) {
+  const quando = ({ tudo: "", M: "de Dia ", N: "de Noite " }[per] || "") + (oc ? `em ${ROT_OC[oc] || oc} ` : "") + "no período";
   const maxU = Math.max(0, ...dados.map(d => d.usos));
   const fundo = dados.filter(d => d.usos === maxU && maxU > 0).map(d => d.nome);
   const nunca = dados.filter(d => d.frascos && !d.usos).map(d => d.nome);
@@ -69,6 +87,8 @@ export function blocoMandala(dados, per = "tudo") {
   return `<div class="bloco mandala-bloco"><h3>Sua forma</h3>
     <div class="segmentos md-per" role="tablist" aria-label="Período do dia">${PER_MANDALA.map(([v, r]) =>
       `<button role="tab" data-md-per="${v}" aria-selected="${per === v}">${r}</button>`).join("")}</div>
+    ${ocs.length ? `<div class="chips md-oc" role="group" aria-label="Ocasião">${[["", "Todas as ocasiões", null], ...ocs.map(([o, n]) => [o, ROT_OC[o] || o, n])].map(([v, r, n]) =>
+      `<button class="chip" data-md-oc="${v || "todas"}" aria-pressed="${oc === v}">${esc(r)}${n != null ? ` <span class="nota">${n}</span>` : ""}</button>`).join("")}</div>` : ""}
     <div class="md-selos">${nunca.length ? `<span class="md-selo nunca">nunca alcançado · ${nunca.length}</span>` : ""}${fundo.length ? `<span class="md-selo fundo">onde você vai fundo · ${esc(fundo.join(", "))}</span>` : ""}</div>
     ${mandalaSVG(dados)}
     <p class="md-legenda"><span class="sw uso"></span>uso ${quando} <span class="sw colecao"></span>coleção (frascos)${transb.length ? ` <span class="sw transborda"></span>transborda (${TRANSBORDA}+)` : ""}</p>

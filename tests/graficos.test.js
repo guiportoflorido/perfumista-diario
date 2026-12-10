@@ -56,3 +56,21 @@ test("mandala separa Dia (M/M2) e Noite (N/N2)", () => {
   assert.match(b, /data-md-per="N" aria-selected="true"/);
   assert.match(b, /de Noite no período/);
 });
+
+test("mandala combina período e ocasião: só as ocasiões que existem no recorte; usos do histórico", async () => {
+  const { ocasioesMandala } = await import("../app/graficos.js");
+  const arq = [{ nome: "Rosal", cor: "#b56a78" }, { nome: "Lareira", cor: "#a0522d" }];
+  const fr = [{ nome: "A", arquetipo: "Rosal" }, { nome: "B", arquetipo: "Lareira" }];
+  const hist = [{ slot: "M", perfume: "A", ocasiao: "Trab. Informal" }, { slot: "M", perfume: "A", ocasiao: "T.Inf" }, { slot: "M2", perfume: "B", ocasiao: "Lazer" },
+    { slot: "N", perfume: "B", ocasiao: "Noite Formal" }, { slot: "N", perfume: "A", ocasiao: "" }, { slot: "M", perfume: "X", ocasiao: "Lazer" }];
+  const por = new Map([["A", { n: 3, M: 2, N: 1 }], ["B", { n: 2, M: 1, N: 1 }]]);
+  assert.deepEqual(ocasioesMandala(hist, fr, "M"), [["Lazer", 1], ["T.Inf", 2]]);
+  assert.deepEqual(ocasioesMandala(hist, fr, "N"), [["N.For", 1]]);
+  assert.deepEqual(ocasioesMandala(hist, fr), [["Lazer", 1], ["T.Inf", 2], ["N.For", 1]]);
+  assert.deepEqual(dadosMandala(arq, fr, por, "M", { oc: "T.Inf", hist }).map(d => d.usos), [2, 0]);
+  assert.deepEqual(dadosMandala(arq, fr, por, "tudo", { oc: "N.For", hist }).map(d => d.usos), [0, 1]);
+  const b = blocoMandala(dadosMandala(arq, fr, por, "M", { oc: "T.Inf", hist }), "M", { oc: "T.Inf", ocs: ocasioesMandala(hist, fr, "M") });
+  assert.match(b, /data-md-oc="T.Inf" aria-pressed="true">Trab\. Informal <span class="nota">2<\/span>/);
+  assert.match(b, /data-md-oc="todas" aria-pressed="false">Todas as ocasiões/);
+  assert.match(b, /de Dia em Trab\. Informal no período/);
+});
