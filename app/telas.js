@@ -3,7 +3,7 @@ import { FAIXAS, faixaIdx } from "../engine/index.js";
 import { nomeDoDia } from "./diversao.js";
 import { esc, ROT_OC, OCAS_TODAS, pinta, faixaHTML, nf, tierHTML, slotNome, slotIcone, md, ordsDe, compararMulti, cmpValor, cabOrd, painelOrd, OPC_AMOSTRA, passaAmostra, temFiltro, listaFiltro, multiSel } from "./util.js";
 import { chave } from "./mercado.js";
-import { contagens, agrupar, rankingSemUso, rankingFaixaPeriodo, PERIODOS_FAIXA, usoPorFaixa, BANDAS_USO, daGrade, calibracao, deAnalise, ehUso, notaPorFrascoFaixa, aderenciaPlaybook, concentracao, usoPorTier, porDiaSemana, constancia, sobrevivencia } from "./estatisticas.js";
+import { contagens, agrupar, rankingSemUso, rankingFaixaPeriodo, PERIODOS_FAIXA, usoPorFaixa, BANDAS_USO, daGrade, deAnalise, ehUso, aderenciaPlaybook, concentracao, usoPorTier, constancia } from "./estatisticas.js";
 import { arqIcone, corArq, ARQ_PATHS } from "./icones.js";
 import { dadosMandala, blocoMandala, ocasioesMandala, dadosTermometro, blocoTermometro, dadosRio, blocoRio, dadosDiaNoite, blocoDiaNoite } from "./graficos.js";
 
@@ -178,11 +178,10 @@ export function telaHistorico({ frascos, hist: histTodo, hoje, hr = {}, limiteEd
   ${wrapped}
   ${calendario(histTodo.filter(deAnalise), frascos, ate, de)}
   <div class="bloco"><h3>${doPeriodo ? "Registros do período" : "Últimos 30 registros"} · Dia e Noite</h3><div class="lista">${hist.slice(-30).reverse().map(r => `<article class="card compacto"><span class="pos">${slotIcone(r.slot)}</span><div style="min-width:0"><b>${esc(r.perfume)}</b><div class="casa">${esc(r.data)} · ${slotNome(r.slot)}${r.sprays ? ` · ${esc(r.sprays)} sprays` : ""}${r.pendente ? " · na fila" : ""}</div></div><span></span></article>`).join("")}</div></div>
-  <p class="nota">Contas do período (mais usados, NotaDia, sprays, duelos…) estão em <button class="nome-inline" data-ir="analises">Análises</button>.</p>
+  <p class="nota">Contas do período (ranking de mais uso, dias sem uso, gráficos…) estão em <button class="nome-inline" data-ir="analises">Análises</button>.</p>
   ${blocoExportar(exp)}`;
 }
 
-const DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 const FX_CURTA = ["MQ", "Q", "A", "F", "Fr", "MF"];
 const OC_CURTA = { Lazer: "Lz", "T.Inf": "TI", "T.For": "TF", "N.Inf": "NI", "N.For": "NF", "Cozy D": "CD", "Cozy N": "CN" };
 const pct = x => `${Math.round(x * 100)}%`;
@@ -228,33 +227,27 @@ function graficoUso({ hist, frascos, ver = "tudo", nomes = false, iconeNome = nu
   </div>`;
 }
 
-export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "", iconeNome = null, usoVer = "tudo", usoNomes = false, suArq = [], multiAberto = null }) {
+export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "", iconeNome = null, usoVer = "tudo", usoNomes = false, suArq = [], muArq = [], multiAberto = null }) {
   const preset = hr.preset || "tudo";
   const { de, ate } = periodo(preset, hoje, hr.de, hr.ate);
   const dentro = r => (!de || r.data >= de) && r.data <= ate;
   const hist = histTodo.filter(dentro).filter(ehUso), fila = filaToda.filter(dentro);   // uso: Dia e Noite, inclusive 2ª aplicação
   const seletor = seletorPeriodo(hr, hoje, de, ate, hist.length);
-  if (!hist.length) return `<h2>Análises</h2>${seletor}<div class="bloco"><p class="vazio">${histTodo.length ? "Nenhum registro nesse período." : "Sem registros ainda."}</p></div>${duelos}`;
+  if (!hist.length) return `<h2>Análises</h2>${seletor}<div class="bloco"><p class="vazio">${histTodo.length ? "Nenhum registro nesse período." : "Sem registros ainda."}</p></div>`;
   const c = contagens(hist, frascos, ate);
   const ultimoUso = contagens(histTodo, frascos, hoje).por;   // “há N d” sempre pelo diário inteiro, não pelo recorte do período
   const doPeriodo = preset !== "tudo";
   const usados = [...c.por.values()].filter(x => x.n).sort((a, b) => b.n - a.n || (a.ultimo < b.ultimo ? 1 : -1));
   const porArq = agrupar(c.por, f => f.arquetipo).filter(([, v]) => v);
-  const slots = [["☀︎ Dia", hist.filter(r => r.slot[0] === "M").length], ["☾ Noite", hist.filter(r => r.slot[0] === "N").length]];
   const rkFx = rankingFaixaPeriodo(histTodo.filter(dentro));   // Dia, Noite e Esporte (este fica fora de `hist`)
   const maxFx = Math.max(1, ...[...rkFx.celulas.values()].map(l => l.reduce((t, x) => t + x.n, 0)));
-  const cal = calibracao([...histTodo.filter(dentro), ...fila]);
-  const notas = [...notaPorFrascoFaixa(hist, frascos).values()].filter(x => x.n >= 2)
-    .sort((a, b) => a.media - b.media || b.n - a.n || a.f.nome.localeCompare(b.f.nome, "pt"));
   const diasPeriodo = de ? Math.round((new Date(ate) - new Date(de)) / 864e5) + 1 : c.cobertura;
   // novas
   const cons = constancia(hist.filter(deAnalise), de, ate);
   const conc = concentracao(c.por);
   const tiers = usoPorTier(c.por);
-  const sem = porDiaSemana(hist), maxSem = Math.max(1, ...sem.map(d => d.M + d.N));
   const ader = aderenciaPlaybook(hist, frascos, janelas);
   const maxCel = Math.max(1, ...ader.mapa.values());
-  const sv = [...sobrevivencia(histTodo.filter(dentro), frascos.filter(f => f.camada === "grade"))].filter(([, x]) => x.n >= 2).sort((a, b) => (b[1].vivo / b[1].n) - (a[1].vivo / a[1].n) || b[1].n - a[1].n);
   const nomeBtn = n => `<button class="nome-inline" data-ficha="${esc(n)}">${esc(n)}</button>`;
   return `<h2>Análises</h2>
   ${seletor}
@@ -284,17 +277,10 @@ export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frasc
       Na prática, é como se você usasse <b>${nf(conc.efetivo)}</b> frascos por igual (de ${conc.usados} usados no período).</p>
     <p class="nota">Quanto maior o “número efetivo”, mais espalhado o uso; perto de 1, um frasco domina.</p></div>` : ""}
 
-  <div class="duas">
-    <div class="bloco"><h3>Por slot</h3>${barras(slots, Math.max(...slots.map(s => s[1])))}</div>
-    <div class="bloco"><h3>Uso por tier</h3>
+  <div class="bloco"><h3>Uso por tier</h3>
       <div class="tabela"><table><thead><tr><th>Tier</th><th>Frascos</th><th>Usos</th><th>Por frasco</th><th>Parados</th></tr></thead>
       <tbody>${tiers.map(t => `<tr><td>${tierHTML(t.tier)}</td><td>${t.frascos}</td><td>${t.usos}</td><td><b>${nf(t.porFrasco)}</b></td><td>${t.parados}</td></tr>`).join("")}</tbody></table></div>
       <p class="nota">“Por frasco” compara tiers de tamanhos diferentes: B usado como A, ou A parado, é sinal para revisar o tier.</p></div>
-  </div>
-
-  <div class="bloco"><h3>Dia da semana</h3>
-    <div class="semana">${sem.map(d => `<div class="sem-col"><span class="sem-barra" title="${DIAS_CURTOS[d.dia]}: ${d.M} Dia · ${d.N} Noite"><span class="n" style="height:${(d.N / maxSem) * 100}%"></span><span class="m" style="height:${(d.M / maxSem) * 100}%"></span></span><span class="sem-n">${d.M + d.N}</span><span class="sem-d">${DIAS_CURTOS[d.dia]}</span></div>`).join("")}</div>
-    <p class="nota">Barra clara = Dia, escura = Noite. Mostra em que dias o diário fica vazio.</p></div>
 
   <div class="bloco"><h3>Por arquétipo</h3>${porArq.length ? barras(porArq.map(([k, v]) => [arqTag(k), v]), porArq[0][1]) : `<p class="nota">Nenhum.</p>`}</div>
 
@@ -307,6 +293,21 @@ export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frasc
     ${ader.fora.length ? `<details><summary>Fora da janela do frasco (${ader.fora.length})</summary><ul class="elo-lista">${ader.fora.slice(-12).reverse().map(x => `<li>${dataBR(x.data)} · ${nomeBtn(x.nome)} · ${FAIXAS[x.faixaIdx]} × ${esc(ROT_OC[x.oc])}</li>`).join("")}</ul>
       <p class="nota">Uso fora da janela não é erro: com NotaDia 4–5 repetida, é candidato a janela nova; com 1–2, confirma o playbook.</p></details>` : ""}`
     : `<p class="nota">Registre a ocasião e a temperatura no uso para ver este mapa.</p>`}</div>
+
+  ${(() => { const arqSel = listaFiltro(muArq), naGrade = [...c.por.values()];
+    const rk = arqSel.length ? usados.filter(x => arqSel.includes(x.f.arquetipo)) : usados, maxN = Math.max(1, ...rk.map(x => x.n));
+    const nArq = new Map(); for (const x of usados) nArq.set(x.f.arquetipo, (nArq.get(x.f.arquetipo) || 0) + 1);
+    const opsArq = [...nArq].sort((a, b) => a[0].localeCompare(b[0], "pt")).map(([a, n]) => [a, `${a} (${n})`]);
+    const parados = (arqSel.length ? naGrade.filter(x => arqSel.includes(x.f.arquetipo)) : naGrade).filter(x => !x.n).length;
+    const linha = (x, i) => `<li class="rk-su rk-mu"><span class="rk-n">${i + 1}</span>${tierHTML(x.f.tier)}<button class="nome-inline" data-ficha="${esc(x.f.nome)}">${esc(x.f.nome)}</button>
+      <span class="rk-barra"><span style="width:${(x.n / maxN) * 100}%"></span></span><b class="rk-d">${x.n}×</b></li>`;
+    return `<div class="bloco"><h3>Ranking de mais uso</h3>
+    <p class="nota">Frascos da grade do mais usado para o menos usado no período escolhido acima; 2ª aplicação vale como uso. Empate: o usado mais recentemente vem antes.</p>
+    <div class="campos su-filtro">${multiSel("mu", "arq", "Arquétipo", opsArq, arqSel, { aberto: multiAberto })}</div>
+    ${arqSel.length ? `<p class="nota">${rk.length} de ${usados.length} frascos usados (${esc(arqSel.join(", "))}).</p>` : ""}
+    ${rk.length ? `<ol class="rk-sem-uso">${rk.slice(0, 15).map(linha).join("")}</ol>
+    ${rk.length > 15 ? `<details><summary>Ver os outros ${rk.length - 15}</summary><ol class="rk-sem-uso" start="16">${rk.slice(15).map((x, i) => linha(x, i + 15)).join("")}</ol></details>` : ""}` : `<p class="nota">Nenhum uso no período${arqSel.length ? " com esse filtro" : ""}.</p>`}
+    ${parados ? `<p class="nota">${parados} frasco${parados === 1 ? "" : "s"} da grade sem uso no período: veja “Dias sem uso” abaixo.</p>` : ""}</div>`; })()}
 
   ${(() => { const todos = rankingSemUso(ultimoUso), arqSel = listaFiltro(suArq);
     const rk = arqSel.length ? todos.filter(x => arqSel.includes(x.f.arquetipo)) : todos, maxD = Math.max(1, ...rk.map(x => x.dias ?? 0));
@@ -330,35 +331,6 @@ export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frasc
           ? `<details><summary>+${l.length - 3}</summary><ol start="4">${l.slice(3).map(item).join("")}</ol></details>` : ""}` : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
     <p class="nota">Faixa pela temperatura gravada no registro (MQ &gt;32° · Q 27–32 · A 22–27 · F 17–22 · Fr 12–17 · MF &lt;12). Dia e Noite incluem a 2ª aplicação; o mesmo perfume no mesmo dia e período conta uma vez. Mais escuro = mais usos na célula.${rkFx.semTemp ? ` ${rkFx.semTemp} registro${rkFx.semTemp === 1 ? "" : "s"} sem temperatura ficaram de fora.` : ""}</p>`
     : `<p class="nota">Registre a temperatura no uso para ver este ranking.</p>`}
-  </div>
-
-  <div class="bloco"><h3>NotaDia · fit por frasco</h3>
-    <p class="nota">Média da NotaDia (1–5, quanto o perfume combinou com o slot) no período, por frasco e por faixa de temperatura do registro. Piores médias em cima. Só frascos com 2+ notas; faixa só com 2+.</p>
-    ${notas.length ? `<div class="tabela"><table><thead><tr><th>Frasco</th><th>n</th><th>Média</th><th>Por faixa</th></tr></thead><tbody>${notas.map(x => {
-      const fx = [...x.faixas].filter(([, v]) => v.n >= 2).map(([i, v]) => `${pinta(i)}${esc(FAIXAS[i])} ${nf(v.media)} <span class="nota">(${v.n})</span>`).join(" · ");
-      return `<tr><td>${nomeBtn(x.f.nome)} ${tierHTML(x.f.tier)}</td><td>${x.n}</td><td><b>${nf(x.media)}</b></td><td>${fx || `<span class="nota">—</span>`}</td></tr>`;
-    }).join("")}</tbody></table></div>` : `<p class="nota">Ainda sem frascos com 2 ou mais notas no período. Dê a NotaDia ao registrar o uso.</p>`}
-  </div>
-
-  <div class="bloco"><h3>Na pele · o perfume da manhã à noite</h3>
-    ${sv.length ? `<div class="tabela"><table><thead><tr><th>Frasco</th><th>Noites</th><th>Vivo</th><th>Fraco</th><th>Morto</th></tr></thead><tbody>${sv.map(([nome, x]) => `<tr><td>${nomeBtn(nome)}</td><td>${x.n}</td><td><b>${pct(x.vivo / x.n)}</b></td><td>${pct(x.fraco / x.n)}</td><td>${pct(x.morto / x.n)}</td></tr>`).join("")}</tbody></table></div>
-      <p class="nota">Resposta “vivo / fraco / morto” dada no registro da Noite sobre o perfume da manhã. Só frascos com 2+ noites. Com 5+, corrige a longevidade do modelo (Ajustes › Medições na pele).</p>`
-    : `<p class="nota">Ainda sem frascos com 2 noites respondidas. Ao registrar a Noite, diga como estava o perfume da manhã.</p>`}</div>
-
-  ${duelos}
-
-  <div class="bloco"><h3>Sprays · real × sugerido pelo modelo</h3>
-    ${cal.n ? `<p>Desvio médio geral: <b>${cal.geral > 0 ? "+" : ""}${nf(cal.geral)}</b> spray${Math.abs(cal.geral) === 1 ? "" : "s"} em ${cal.n} registro${cal.n === 1 ? "" : "s"}.</p>
-      <div class="tabela"><table><thead><tr><th>Frasco</th><th>Registros</th><th>Desvio médio</th></tr></thead><tbody>${cal.por.map(p => `<tr><td>${esc(p.nome)}</td><td>${p.n}</td><td>${p.media > 0 ? "+" : ""}${nf(p.media)}</td></tr>`).join("")}</tbody></table></div>`
-      : `<p class="nota">Ainda sem pares para comparar. Ao usar “Usei este” e informar os sprays reais, o app guarda o sugerido ao lado.</p>`}
-    <h3 style="margin-top:6px">Ajuste opcional</h3>
-    <label class="linha-flex"><input type="checkbox" id="spr-ativo" ${ajSpray.ativo ? "checked" : ""} style="width:auto"> Somar sprays ao número do modelo</label>
-    <div class="campos">
-      <label>Geral (+N)<input id="spr-geral" inputmode="numeric" value="${esc(ajSpray.geral ?? 0)}"></label>
-      <label class="largo">Por frasco (um por linha: Nome = N)<textarea id="spr-por" rows="3" placeholder="Odéon = 1">${esc(Object.entries(ajSpray.por || {}).map(([k, v]) => `${k} = ${v}`).join("\n"))}</textarea></label>
-    </div>
-    <p class="nota">Desligado por padrão. O número do modelo continua visível; o ajuste nunca passa do teto do frasco (EDP/extrait 4, EDT 5, beasts com teto próprio) e não mexe no Désobéissant (6–7).</p>
-    <div class="linha-flex"><button class="btn peq" data-acao="salvar-spr">Salvar ajuste</button>${cal.n ? `<button class="btn sec peq" data-acao="spr-sugerir">Usar o desvio medido</button>` : ""}</div>
   </div>
 
   ${passaporte(c.por, hist, frascos)}`;

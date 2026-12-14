@@ -77,3 +77,20 @@ test("Análises: ranking de dias sem uso filtra por arquétipo (vários marcados
   const tudo = rk(telaAnalises(base));
   assert.ok(tudo.includes('data-ficha="B"'));
 });
+
+test("Análises: ranking de mais uso (com filtro de arquétipo) e sem os blocos removidos", async () => {
+  const { telaAnalises } = await import("../app/telas.js");
+  const f = (nome, arquetipo) => ({ nome, casa: "X", tier: "A", arquetipo, camada: "grade", janelas: 3 });
+  const base = { frascos: [f("A", "Rosal"), f("B", "Monge"), f("C", "Sultão")],
+    hist: [{ data: "2026-11-08", slot: "N", perfume: "A" }, { data: "2026-11-09", slot: "M", perfume: "B" }, { data: "2026-11-10", slot: "M", perfume: "B" }],
+    hoje: "2026-11-11", fila: [], ajSpray: {}, janelas: new Map(), hr: {}, arqTag: x => x };
+  const bloco = h => h.slice(h.indexOf("Ranking de mais uso"), h.indexOf("Dias sem uso · ranking"));
+  const h = telaAnalises(base), rk = bloco(h);
+  assert.ok(rk.indexOf('data-ficha="B"') < rk.indexOf('data-ficha="A"'), "B (2×) antes de A (1×)");
+  assert.match(rk, /2×/); assert.ok(!rk.includes('data-ficha="C"'));
+  assert.match(rk, /1 frasco da grade sem uso no período/);
+  const so = bloco(telaAnalises({ ...base, muArq: ["Rosal"] }));
+  assert.ok(so.includes('data-ficha="A"') && !so.includes('data-ficha="B"'));
+  assert.match(so, /data-multi-mu="arq"/);
+  for (const t of ["NotaDia · fit por frasco", "Na pele · o perfume", "Duelos · Elo de gosto", "Sprays · real × sugerido", "<h3>Dia da semana</h3>", "<h3>Por slot</h3>"]) assert.ok(!h.includes(t), t);
+});

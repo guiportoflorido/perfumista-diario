@@ -285,7 +285,7 @@ details.fora > summary { font: 500 13.5px var(--f); color: var(--suave); }
 .roda .r-orb-custo { stroke-dasharray: 1.5 7; stroke-linecap: round; stroke-opacity: .5; }
 .roda-ver, .md-per, .mf-ver { margin: 0 auto 6px; max-width: 420px; }
 .md-oc { justify-content: center; margin: 4px 0 6px; }
-.su-filtro { margin: 6px 0 10px; }
+.su-filtro { margin: 6px 0 10px; grid-template-columns: minmax(0, 1fr); }
 .roda-ver, .mf-ver { grid-auto-columns: auto; }
 .roda-ver button, .mf-ver button { padding: 6px 7px; font-size: 12.5px; line-height: 1.2; align-self: stretch; display: grid; place-content: center; }
 .roda-ver small, .mf-ver small { display: block; font: 500 10.5px var(--f); opacity: .8; }
@@ -808,6 +808,8 @@ select[disabled], input[readonly], textarea[readonly] { opacity: .75; }
 .rk-su.velho .rk-barra span { background: #e0645c; }
 .rk-su .rk-d { text-align: right; font-size: 13px; white-space: nowrap; }
 .rk-su.velho .rk-d { color: #e0645c; }
+.rk-mu .rk-barra span { background: var(--acento); }
+.rk-mu .rk-d { color: var(--acento); }
 
 /* mapa clima (Coleção › Mapa) */
 .mapa-rolar { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 6px -4px 0; }
