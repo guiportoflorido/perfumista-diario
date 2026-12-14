@@ -15,12 +15,12 @@
 | 1 | **Gentle Fluidity Silver** | MFK | S | 4 | ~16h15 | 99 | térmico 0.99 · T.Inf 3/N.Inf 2 |
 | 2 | **Decision** | Amouage | S | 3 | ~16h15 | 96 | térmico 0.90 · Td ↑ · chuva ↓ · T.Inf 3/N.Inf 2 |
 | 3 | **Bois Impérial** | Essential Parfums | S | 3 | ~16h15 | 95 | térmico 0.99 · Td ↓ · T.Inf 3/N.Inf 1 |
-| 4 | **Imagination** | Louis Vuitton | S | 3 | ~16h15 | 94 | térmico 0.96 · Td ↓ · T.Inf 3/N.Inf 3 |
-| 5 | **Bracken Man** | Amouage | S | 3 | ~16h15 | 94 | térmico 0.90 · T.Inf 3/N.Inf 2 |
-| 6 | **Reflection Man** | Amouage | S | 4 | ~13h30 | 89 | térmico 0.91 · Td ↓ · T.Inf 3 |
-| 7 | **1872 for Men** | Clive Christian | S | 4 | ~12h30 | 88 | térmico 0.86 · Td ↓ · T.Inf 3/N.Inf 1 |
-| 8 | **Nosso Wood** | Brasco | A | 3 | ~16h15 | 87 | térmico 0.99 · T.Inf 3/N.Inf 2 |
-| 9 | **Masculin Pluriel** | MFK | A | 3 | ~15h15 | 87 | térmico 0.99 · T.Inf 3/N.Inf 2 |
+| 4 | **Bracken Man** | Amouage | S | 3 | ~16h15 | 94 | térmico 0.90 · T.Inf 3/N.Inf 2 |
+| 5 | **Reflection Man** | Amouage | S | 4 | ~13h30 | 89 | térmico 0.91 · Td ↓ · T.Inf 3 |
+| 6 | **1872 for Men** | Clive Christian | S | 4 | ~12h30 | 88 | térmico 0.86 · Td ↓ · T.Inf 3/N.Inf 1 |
+| 7 | **Nosso Wood** | Brasco | A | 3 | ~16h15 | 87 | térmico 0.99 · T.Inf 3/N.Inf 2 |
+| 8 | **Masculin Pluriel** | MFK | A | 3 | ~15h15 | 87 | térmico 0.99 · T.Inf 3/N.Inf 2 |
+| 9 | **Imagination** | Louis Vuitton | S | 3 | ~16h15 | 87 | térmico 0.96 · Td ↓ · T.Inf 3/N.Inf 3 · mesmo arquétipo 3 registros ↓ |
 | 10 | **Aventus** | Creed | A | 3 | ~16h15 | 86 | térmico 0.96 · T.Inf 3/N.Inf 3 |
 🔁 = ainda vivo na hora do banho: entra como resíduo sob o perfume da noite (informe em 'Manhã:' para o slot Noite considerar)
 S/A fora neste slot: Blonde Amber (S: 11h vivas fora de casa sem aptidão (T.Inf)) · Blue Sapphire Supercharged (S: 11h vivas fora de casa sem aptidão (T.Inf)) · Brompton (S: 11h vivas fora de casa sem aptidão (T.Inf)) · Favonius (S: 11h vivas fora de casa sem aptidão (T.Inf)) · Grand Soir (S: 11h vivas fora de casa sem aptidão (T.Inf)) · Les Sables Roses (S: 10.5h vivas fora de casa sem aptidão (T.Inf)) · Liwa (S: 11h vivas fora de casa sem aptidão (T.Inf)) · Odéon (S: 9.5h vivas fora de casa sem aptidão (T.Inf))

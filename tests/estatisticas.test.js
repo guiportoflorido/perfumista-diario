@@ -149,13 +149,13 @@ test("resumoMes: frasco do mês, arquétipo dominante, extremos, resgates, nota 
     R("10-13", "M", "Météore"), R("10-14", "M", "Decision"), R("10-15", "M", "Odéon"), R("10-15", "E", "Acqua Viva"), R("10-16", "M", "Acqua Viva")];
   const r = resumoMes(hist, frascos, 2026, 10);
   assert.equal(r.total, 20); assert.equal(r.distintos, 7); assert.equal(r.totalGrade, 77);
-  assert.deepEqual(r.frascoDoMes, { nome: "Météore", n: 6, nota: 4, arquetipo: "Geólogo" });
-  assert.deepEqual(r.arquetipo, { nome: "Geólogo", pct: 0.3 });
+  assert.deepEqual(r.frascoDoMes, { nome: "Météore", n: 6, nota: 4, arquetipo: "Mediterrâneo" });
+  assert.deepEqual(r.arquetipo, { nome: "Mediterrâneo", pct: 0.4 });
   assert.deepEqual(r.maisQuente, { data: "2026-10-03", T: 31, perfume: "Tygar Extrait" });
   assert.deepEqual(r.maisFrio, { data: "2026-10-05", T: 15, perfume: "Amyris Homme Extrait" });
   assert.deepEqual(r.resgates, ["Odéon", "Amyris Homme Extrait"]);
   assert.equal(r.notaMedia, 4);
-  assert.equal(r.sequencia, 8);
+  assert.equal(r.sequencia, 6);   // Météore e Tygar agora são ambos Mediterrâneo
   assert.equal(r.subidao, null);
   assert.equal(r.dias.get("2026-10-05"), "Confeiteiro"); assert.equal(r.dias.size, 14);
   assert.ok(typeof r.material === "string");
