@@ -118,16 +118,6 @@
      "porque": "térmico 0.88 · chuva ↓ · Lazer 2 · intenção ↑"
     },
     {
-     "nome": "Oudós Lux Solis",
-     "tier": "A",
-     "score": 83.77599999999998,
-     "sprays": 3,
-     "nota": "",
-     "vivo_ate": 17.75,
-     "vivo_fim": false,
-     "porque": "térmico 0.99 · chuva ↑ · Lazer 2 · intenção ↑"
-    },
-    {
      "nome": "Nosso Wood",
      "tier": "A",
      "score": 82.68028891556338,
@@ -166,6 +156,16 @@
      "vivo_ate": 16.25,
      "vivo_fim": false,
      "porque": "térmico 0.92 · Lazer 3 · intenção ↓"
+    },
+    {
+     "nome": "Aventus Absolu",
+     "tier": "S",
+     "score": 79.24346541849967,
+     "sprays": 3,
+     "nota": "",
+     "vivo_ate": 16.25,
+     "vivo_fim": false,
+     "porque": "térmico 0.97 · Lazer 2 · intenção ↓"
     }
    ],
    "scores": {
@@ -221,7 +221,7 @@
     "Omnia Omnibus Ubique": null,
     "Oud Kyphi": null,
     "Oud Satin Mood": null,
-    "Oudós Lux Solis": 83.77599999999998,
+    "Oudós Lux Solis": 71.05999999999997,
     "Outlands": null,
     "Purpose 50": null,
     "Radical Rose": null,
@@ -514,7 +514,7 @@
     "Omnia Omnibus Ubique": 92.88026437428393,
     "Oud Kyphi": null,
     "Oud Satin Mood": 101.58763772809701,
-    "Oudós Lux Solis": 54.20800000000001,
+    "Oudós Lux Solis": 45.980000000000004,
     "Outlands": 84.38107772809703,
     "Purpose 50": 55.3531639119408,
     "Radical Rose": 53.37160968146868,

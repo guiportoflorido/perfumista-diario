@@ -16,11 +16,11 @@
 | 3 | **Hacivat** | Nishane | S | 3 | ~17h15 | 91 | térmico 0.93 · Lazer 3 · intenção ↓ |
 | 4 | **Désobéissant** | Givenchy | S | 6 (6–7 fixo) | ~14h15 | 88 | térmico 0.87 · Lazer 3 · intenção ↓ |
 | 5 | **Gris Charnel** | BDK | S | 4 | fim | 87 | térmico 0.88 · chuva ↓ · Lazer 2 · intenção ↑ |
-| 6 | **Oudós Lux Solis** | Nishane | A | 3 | ~17h45 | 84 | térmico 0.99 · chuva ↑ · Lazer 2 · intenção ↑ |
-| 7 | **Nosso Wood** | Brasco | A | 3 | ~16h15 | 83 | térmico 0.98 · Lazer 2 · intenção ↑ |
-| 8 | **New York** | Widian | A | 3 | ~16h45 | 82 | térmico 0.97 · Lazer 2 · intenção ↑ |
-| 9 | **Scarlet Sands** | Ex Nihilo | S | 3 | ~16h45 | 80 | térmico 0.99 · Lazer 2 · intenção ↓ |
-| 10 | **Aventus** | Creed | A | 3 | ~16h15 | 80 | térmico 0.92 · Lazer 3 · intenção ↓ |
+| 6 | **Nosso Wood** | Brasco | A | 3 | ~16h15 | 83 | térmico 0.98 · Lazer 2 · intenção ↑ |
+| 7 | **New York** | Widian | A | 3 | ~16h45 | 82 | térmico 0.97 · Lazer 2 · intenção ↑ |
+| 8 | **Scarlet Sands** | Ex Nihilo | S | 3 | ~16h45 | 80 | térmico 0.99 · Lazer 2 · intenção ↓ |
+| 9 | **Aventus** | Creed | A | 3 | ~16h15 | 80 | térmico 0.92 · Lazer 3 · intenção ↓ |
+| 10 | **Aventus Absolu** | Creed | S | 3 | ~16h15 | 79 | térmico 0.97 · Lazer 2 · intenção ↓ |
 🔁 = ainda vivo na hora do banho: entra como resíduo sob o perfume da noite (informe em 'Manhã:' para o slot Noite considerar)
 S/A fora neste slot: Amyris Homme Extrait (S: 10.5h vivas fora de casa sem aptidão (Lazer)) · Bijou Zafran (S: 9h vivas fora de casa sem aptidão (Lazer)) · Blonde Amber (S: 5.5h na rua acima do envelope (Fresco é o teto)) · Bracken Man (S: 9h vivas fora de casa sem aptidão (Lazer)) · Brompton (S: 12.5h vivas fora de casa sem aptidão (Lazer)) · Decision (S: 9h vivas fora de casa sem aptidão (Lazer)) · Favonius (S: 12.5h vivas fora de casa sem aptidão (Lazer)) · Grand Soir (S: 5.5h na rua acima do envelope (Fresco é o teto))
 
