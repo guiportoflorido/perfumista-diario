@@ -26,7 +26,7 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.74";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.75";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -321,7 +321,7 @@ function telaHoje() {
     const exp = slotDaHora(dia);
     return slots.map(s => blocoSlot(s, (s.nome === "Dia" ? "M" : "N") === exp)).join("");
   })() : ""}
-  ${S.resultado && S.resultado.avisos.length ? `<div class="bloco"><h3>Premissas do modelo</h3><ul class="avisos">${S.resultado.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : ""}
+  ${S.resultado && S.resultado.avisos.length ? `<details class="bloco premissas"><summary>Premissas do modelo (${S.resultado.avisos.length})</summary><ul class="avisos">${S.resultado.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>` : ""}
   ${blocoAvancado(dia)}`;
 }
 
@@ -351,6 +351,8 @@ function blocoClima(c, dia) {
   const td = c.Td;
   return `<section class="bloco" aria-label="Clima">
     <div class="clima-faixas">${fx(c.faixaDia, "☀︎ Slot Dia", "dia")}${dia.soUm ? "" : fx(c.faixaNoite, "☾ Slot Noite", "noite")}</div>
+    ${c.avisos.length ? `<ul class="avisos">${c.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+    <details class="clima-mais" ${Object.keys(dia.override).length ? "open" : ""}><summary>Detalhes do clima e ajuste manual</summary>
     <dl class="fontes">
       <dt>Temperatura</dt><dd>${c.Tmin ? `${nf(c.Tmin.v)}→${nf(c.Tmax.v)} °C, pico ${c.pico?.v ?? "—"}h${c.noite23 ? `, 23h ${nf(c.noite23.v)} °C` : ""} <span class="nota">· ${esc(c.Tmax.fonte)}</span>${c.Tmax.fonte === "manual" ? `<span class="selo manual">manual</span>` : ""}` : `<span class="erro-txt">sem dado</span>`}</dd>
       <dt>Ponto de orvalho</dt><dd>${td.v == null ? "indisponível — sem modificador de Td" : `${nf(td.v)} °C · ar ${td.banda}`} ${td.fonte === "manual" ? "" : `<span class="nota">· ${esc(td.fonte)}</span>`}${sel(td)}</dd>
@@ -358,7 +360,6 @@ function blocoClima(c, dia) {
     </dl>
     ${S.prevOffline ? `<p class="nota"><span class="selo aviso">offline</span> ${S.prev ? `Previsão guardada de ${new Date(S.prev.obtido).toLocaleString("pt-BR")}.` : ""} ${esc(S.prevErro || "")}</p>` : ""}
     ${!S.metar && S.metarMotivo ? `<p class="nota">Td observado (Congonhas): ${esc(S.metarMotivo)}.</p>` : ""}
-    ${c.avisos.length ? `<ul class="avisos">${c.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
     <details id="ajClima" ${Object.keys(dia.override).length ? "open" : ""}><summary>Ajustar clima (o que você digitar vence a previsão)</summary>
       <div class="campos" style="margin-top:10px">
         ${campo("Tmin", "Mínima °C", dia.override.Tmin)}${campo("Tmax", "Máxima °C", dia.override.Tmax)}
@@ -367,6 +368,7 @@ function blocoClima(c, dia) {
         <label>Chuva<select data-ov="chuva"><option value="">previsão</option>${["seco", "pancadas", "contínua"].map((x, i) => `<option value="${i}" ${String(dia.override.chuva) === String(i) ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       </div>
       <div class="linha-flex" style="margin-top:10px"><button class="btn sec peq" data-acao="limpar-ov">Voltar à previsão</button><button class="btn sec peq" data-acao="clima">Atualizar previsão</button></div>
+    </details>
     </details>
   </section>`;
 }
@@ -470,7 +472,7 @@ function blocoSlot(s, expandido = true) {
       <span class="score" title="Score">${t.score.toFixed(0)}</span>
       <div class="meta">${spraysHTML(t)}<span>vivo até <b>${vivoTxt(t)}</b>${seloMedido(t.r.f)}</span></div>
       ${porqueHTML(t)}
-      <div class="acoes"><span class="esp"></span><button class="btn peq ${ja ? "feito" : "sec"}" data-usei="${esc(t.nome)}" data-slot="${slotCod}" data-sprays="${t.sprays}" data-ajustado="${ajustarSprays(t.r.f, t.sprays, ajSpray())}" ${usado ? "disabled" : ""}>${ja ? "✓ Registrado" : "Usei este"}</button></div>
+      <div class="acoes"><span class="esp"></span><button class="btn ${hero ? "" : "peq"} ${ja ? "feito" : hero ? "" : "sec"}" data-usei="${esc(t.nome)}" data-slot="${slotCod}" data-sprays="${t.sprays}" data-ajustado="${ajustarSprays(t.r.f, t.sprays, ajSpray())}" ${usado ? "disabled" : ""}>${ja ? "✓ Registrado" : "Usei este"}</button></div>
     </article>`;
   };
   const segs = (S.resultado.segs || []).filter(g => g.fim > s.ini && g.ini < s.fim).map(g => `${fmtH(Math.max(g.ini, s.ini))}–${fmtH(Math.min(g.fim, s.fim))} ${ROT_OC[g.ocas]} (${AMB[g.amb]}${g.fechado ? ", fechado" : ""})`);
@@ -482,7 +484,8 @@ function blocoSlot(s, expandido = true) {
     ${usado ? `<p class="nota">Registrado hoje: <b>${esc(usado.perfume)}</b>${estadoUso(usado)}.${usado.pendente && usado.estado !== "enviado" ? ` <button class="btn sec peq" data-descartar="${esc(usado.id)}">Desfazer</button>` : ""}</p>` : ""}
     <p class="onde">🧴 ${esc(s.onde)}</p>
     ${s.testar ? `<p class="onde">★ ${s.testar.nao_encontrado ? `“${esc(s.testar.nao_encontrado)}” não está na base.` : s.testar.fora ? `Testar ${esc(s.testar.nome)}: reprovado neste slot — ${esc(s.testar.fora)}.` : `Testar <b>${esc(s.testar.nome)}</b>: passa nos filtros · ${s.testar.sprays} sprays · score ${s.testar.score.toFixed(0)}${s.testar.pos ? ` (#${s.testar.pos})` : ""}`}</p>${s.testar.r ? porqueHTML(s.testar) : ""}` : ""}
-    <div class="lista">${s.top.length ? s.top.map((t, i) => card(t, i)).join("") : `<p class="vazio">Nenhum frasco passa nos filtros deste slot.</p>`}</div>
+    <div class="lista">${s.top.length ? s.top.slice(0, 3).map((t, i) => card(t, i)).join("") : `<p class="vazio">Nenhum frasco passa nos filtros deste slot.</p>`}</div>
+    ${s.top.length > 3 ? `<details class="mais-opcoes"><summary>Ver mais ${s.top.length - 3} opç${s.top.length - 3 > 1 ? "ões" : "ão"}</summary><div class="lista">${s.top.slice(3).map((t, i) => card(t, i + 3)).join("")}</div></details>` : ""}
     ${s.custo ? `<div class="bloco"><h3>Camada custo${s.custo.some(t => t.r?.f?.brasil) ? " e Brasil" : ""} · corrida/academia</h3>${s.custo.length ? `<div class="lista">${s.custo.map((t, i) => card(t, i, true)).join("")}</div>` : `<p class="nota">Nenhum frasco da camada passa nos filtros.</p>`}</div>` : ""}
     ${s.fora_sa.length ? `<details class="fora"><summary>S/A fora neste slot (${s.fora_sa.length})</summary><ul>${s.fora_sa.map(f => `<li><b>${esc(f.nome)}</b> (${f.tier}): ${esc(f.motivo)}</li>`).join("")}</ul></details>` : ""}
   </section>`;
@@ -1006,7 +1009,7 @@ function telaAjustes() {
   const c = (k, rot, extra = "") => `<label>${rot}<input id="aj-${k}" type="text" value="${esc(a[k])}" ${extra} autocomplete="off"></label>`;
   return `<h2>Ajustes</h2>
   <div class="bloco"><h3>Aparência</h3>
-    <div class="segmentos">${[["escuro", "Escuro"], ["claro", "Claro"], ["auto", "Igual ao iPhone"]].map(([v, r]) => `<button data-tema="${v}" aria-selected="${ler("tema", "escuro") === v}">${r}</button>`).join("")}</div>
+    <div class="segmentos">${[["claro", "Branco e azul"], ["escuro", "Escuro"], ["auto", "Igual ao iPhone"]].map(([v, r]) => `<button data-tema="${v}" aria-selected="${ler("tema", "claro") === v}">${r}</button>`).join("")}</div>
     <label class="linha-flex" style="margin-top:10px"><input type="checkbox" id="aj-chacoalhar" ${ler("chacoalhar", true) ? "checked" : ""} style="width:auto"> Chacoalhar para sortear (em Hoje, abre a roleta do slot da hora)</label>
   </div>
   <form class="bloco" id="formAjustes">
@@ -1509,11 +1512,11 @@ function mudarOrdem(tabela, n, mud) {
 
 // ───────────────────────── tema ─────────────────────────
 function aplicarTema() {
-  const t = ler("tema", "escuro");
+  const t = ler("tema", "claro");
   if (t === "auto") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t === "claro" ? "light" : "dark";
   const escuro = t === "escuro" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", escuro ? "#000000" : "#f2f2f7"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", escuro ? "#0f2f7a" : "#1747b8"));
 }
 aplicarTema();
 
