@@ -228,7 +228,7 @@ function graficoUso({ hist, frascos, ver = "tudo", nomes = false, iconeNome = nu
   </div>`;
 }
 
-export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "", iconeNome = null, usoVer = "tudo", usoNomes = false }) {
+export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "", iconeNome = null, usoVer = "tudo", usoNomes = false, suArq = [], multiAberto = null }) {
   const preset = hr.preset || "tudo";
   const { de, ate } = periodo(preset, hoje, hr.de, hr.ate);
   const dentro = r => (!de || r.data >= de) && r.data <= ate;
@@ -308,11 +308,16 @@ export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frasc
       <p class="nota">Uso fora da janela não é erro: com NotaDia 4–5 repetida, é candidato a janela nova; com 1–2, confirma o playbook.</p></details>` : ""}`
     : `<p class="nota">Registre a ocasião e a temperatura no uso para ver este mapa.</p>`}</div>
 
-  ${(() => { const rk = rankingSemUso(ultimoUso), maxD = Math.max(1, ...rk.map(x => x.dias ?? 0));
+  ${(() => { const todos = rankingSemUso(ultimoUso), arqSel = listaFiltro(suArq);
+    const rk = arqSel.length ? todos.filter(x => arqSel.includes(x.f.arquetipo)) : todos, maxD = Math.max(1, ...rk.map(x => x.dias ?? 0));
+    const nArq = new Map(); for (const x of todos) nArq.set(x.f.arquetipo, (nArq.get(x.f.arquetipo) || 0) + 1);
+    const opsArq = [...nArq].sort((a, b) => a[0].localeCompare(b[0], "pt")).map(([a, n]) => [a, `${a} (${n})`]);
     const linha = (x, i) => `<li class="rk-su${x.dias == null || x.dias >= limiteEsq ? " velho" : ""}"><span class="rk-n">${i + 1}</span>${tierHTML(x.f.tier)}<button class="nome-inline" data-ficha="${esc(x.f.nome)}">${esc(x.f.nome)}</button>
       <span class="rk-barra"><span style="width:${x.dias == null ? 100 : (x.dias / maxD) * 100}%"></span></span><b class="rk-d">${x.dias == null ? "sem registro" : x.dias === 0 ? "hoje" : `${x.dias} d`}</b></li>`;
     return `<div class="bloco"><h3>Dias sem uso · ranking</h3>
     <p class="nota">Todos os frascos da grade, do que está parado há mais tempo para o mais recente. Conta pelo diário inteiro até hoje (não muda com o período); 2ª aplicação vale como uso. Em destaque, ${limiteEsq}+ dias.</p>
+    <div class="campos su-filtro">${multiSel("su", "arq", "Arquétipo", opsArq, arqSel, { aberto: multiAberto })}</div>
+    ${arqSel.length ? `<p class="nota">${rk.length} de ${todos.length} frascos (${esc(arqSel.join(", "))}).</p>` : ""}
     <ol class="rk-sem-uso">${rk.slice(0, 15).map(linha).join("")}</ol>
     ${rk.length > 15 ? `<details><summary>Ver os outros ${rk.length - 15}</summary><ol class="rk-sem-uso" start="16">${rk.slice(15).map((x, i) => linha(x, i + 15)).join("")}</ol></details>` : ""}</div>`; })()}
 
