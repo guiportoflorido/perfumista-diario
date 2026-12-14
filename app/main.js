@@ -22,11 +22,11 @@ import { decantesDaColecao, topoAmostras, filtrosAmostras, corpoAmostras, filtra
   adicionarAmostra, editarAmostra, removerAmostra, novoId } from "./amostras.js";
 import { ler, gravar } from "./store.js";
 import { storiesDoMes, abrirWrapped, MESES } from "./wrapped.js";
-import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adicionarDuelo, enviarDuelos, telaDuelo, blocoDuelos, telaRanking,
+import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adicionarDuelo, enviarDuelos, telaDuelo, telaRanking,
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.75";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.77";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -34,7 +34,8 @@ const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}),
   mercadoBase: null, mercadoErro: null, mf: ler("mf", {}), mfLimite: 60, mercadoBaixado: false, criandoMercado: false, salvandoMercado: false,
   mdPer: ler("mdPer", "tudo"),   // mandala da aba Análises: tudo | M (Dia) | N (Noite)
   mdOc: ler("mdOc", ""),
-  suArq: ler("suArq", []),   // Análises › Dias sem uso: arquétipos marcados ([] = todos)   // mandala: ocasião combinada com o período ("" = todas)
+  suArq: ler("suArq", []),
+  muArq: ler("muArq", []),   // Análises › Ranking de mais uso: arquétipos marcados ([] = todos)   // Análises › Dias sem uso: arquétipos marcados ([] = todos)   // mandala: ocasião combinada com o período ("" = todas)
   pbFonte: ler("pbFonte", "gerado"), mapaVista: ler("mapaVista", "td"), mapaVer: ler("mapaVer", "tudo"), usoVer: ler("usoVer", "tudo"), usoNomes: ler("usoNomes", false), mapaRot: ler("mapaRot", "todos"),
   rodaVer: ler("rodaVer", ler("rodaCusto", true) ? "tudo" : "grade"),   // migra o antigo liga/desliga da camada custo
   am: ler("am", {}), amBaixando: false, amBaixadas: false, amErro: null };
@@ -248,7 +249,6 @@ function render() {
     faixaSel: S.pbFaixa ?? S.clima?.faixaDia?.idx ?? 2, fila: fila(), ajSpray: ajSpray(), limiteEdicao: limiteEdicao(hojeISO()), exp: S.exp,
     elo: S.aba === "colecao" ? elo(duelosTodos(), S.frascosAtivos) : null,
     wrapped: S.aba === "historico" ? blocoWrapped() : "",
-    duelos: S.aba === "analises" ? (() => { const ds = duelosTodos(); return blocoDuelos(elo(ds, S.frascosAtivos), S.frascosAtivos, ds.length); })() : "",
     amostras: S.aba === "colecao" ? amostrasEmMaos() : null, multiAberto: S.multiAberto };
   // mesma aba: guarda rolagem da página, das tabelas e painéis abertos para restaurar depois de redesenhar
   const antes = trocouAba ? null : {
@@ -258,7 +258,7 @@ function render() {
   };
   try {
     let html = ({ hoje: telaHoje, registrar: telaRegistrar, ajustes: telaAjustes,
-      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq }) }[S.aba])();
+      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq, muArq: S.muArq }) }[S.aba])();
     // telas agrupadas: segmentos (sub-abas) logo abaixo do 1º h2; o h2 continua com o nome da sub-aba
     if (SUBS[grupo]) html = html.replace("</h2>", `</h2>${segmentosGrupo(grupo)}`);
     $("#tela").innerHTML = html;
@@ -1045,7 +1045,22 @@ function telaAjustes() {
   <div class="linha-flex"><button class="btn sec peq" data-acao="ler-planilha">Ler planilha agora</button></div>
   <p class="nota" id="lerMsg"></p></div>
   ${blocoMedicoes()}
+  ${blocoSprays()}
   ${blocoAvisosTiers()}`;
+}
+
+/** Ajustes › Sprays: soma opcional ao número de sprays do modelo (saiu de Análises em 5.77). */
+function blocoSprays() {
+  const a = ajSpray();
+  return `<div class="bloco" id="sprays"><h3>Sprays · ajuste opcional</h3>
+    <label class="linha-flex"><input type="checkbox" id="spr-ativo" ${a.ativo ? "checked" : ""} style="width:auto"> Somar sprays ao número do modelo</label>
+    <div class="campos">
+      <label>Geral (+N)<input id="spr-geral" inputmode="numeric" value="${esc(a.geral ?? 0)}"></label>
+      <label class="largo">Por frasco (um por linha: Nome = N)<textarea id="spr-por" rows="3" placeholder="Odéon = 1">${esc(Object.entries(a.por || {}).map(([k, v]) => `${k} = ${v}`).join("\n"))}</textarea></label>
+    </div>
+    <p class="nota">Desligado por padrão. O número do modelo continua visível; o ajuste nunca passa do teto do frasco (EDP/extrait 4, EDT 5, beasts com teto próprio) e não mexe no Désobéissant (6–7).</p>
+    <div class="linha-flex"><button class="btn peq" data-acao="salvar-spr">Salvar ajuste</button><button class="btn sec peq" data-acao="spr-sugerir">Usar o desvio medido</button></div>
+  </div>`;
 }
 
 /** Ajustes › Medições na pele: liga/desliga a correção de longevidade e aptidão e mostra o que já foi corrigido. */
@@ -1207,6 +1222,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button, [data-fechar], [data-ficha], [data-merc], [data-amostra]");
   if (!b) return;
   if (b.dataset.multiLimpar === "su-arq") { S.suArq = []; S.multiAberto = null; gravar("suArq", S.suArq); render(); return; }
+  if (b.dataset.multiLimpar === "mu-arq") { S.muArq = []; S.multiAberto = null; gravar("muArq", S.muArq); render(); return; }
   if (b.dataset.multiLimpar) {   // "Limpar" dentro de um filtro de múltipla escolha (col-casa → campo casa)
     const k = b.dataset.multiLimpar.replace(/^col-/, "");
     S.filtro = { ...S.filtro, [k]: [] }; S.multiAberto = null; gravar("filtro", S.filtro); render(); return;
@@ -1381,6 +1397,11 @@ document.addEventListener("change", e => {
     const k = el.dataset.multiCol, s = new Set(listaFiltro(S.filtro[k]));
     if (el.checked) s.add(el.value); else s.delete(el.value);
     S.filtro = { ...S.filtro, [k]: [...s] }; S.multiAberto = `col-${k}`; gravar("filtro", S.filtro); render(); return;
+  }
+  if (el.dataset.multiMu) {   // Análises › Ranking de mais uso: filtro de arquétipo
+    const s = new Set(listaFiltro(S.muArq));
+    if (el.checked) s.add(el.value); else s.delete(el.value);
+    S.muArq = [...s]; S.multiAberto = "mu-arq"; gravar("muArq", S.muArq); render(); return;
   }
   if (el.dataset.multiSu) {   // Análises › Dias sem uso: filtro de arquétipo
     const s = new Set(listaFiltro(S.suArq));
