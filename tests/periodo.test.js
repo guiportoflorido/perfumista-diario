@@ -63,3 +63,17 @@ test("Análises: ranking de dias sem uso com todos os frascos da grade, do mais 
   assert.ok(pos("C") < pos("B") && pos("B") < pos("A"));
   assert.match(rk, /sem registro[\s\S]*22 d[\s\S]*3 d/);
 });
+
+test("Análises: ranking de dias sem uso filtra por arquétipo (vários marcados)", async () => {
+  const { telaAnalises } = await import("../app/telas.js");
+  const f = (nome, arquetipo) => ({ nome, casa: "X", tier: "A", arquetipo, camada: "grade", janelas: 3 });
+  const base = { frascos: [f("A", "Rosal"), f("B", "Monge"), f("C", "Sultão")], hist: [{ data: "2026-11-08", slot: "N", perfume: "A" }],
+    hoje: "2026-11-11", fila: [], ajSpray: {}, janelas: new Map(), hr: {}, arqTag: x => x };
+  const rk = h => h.slice(h.indexOf("Dias sem uso · ranking"), h.indexOf("Ranking de uso · faixa"));
+  const so = rk(telaAnalises({ ...base, suArq: ["Rosal", "Sultão"] }));
+  assert.ok(so.includes('data-ficha="A"') && so.includes('data-ficha="C"') && !so.includes('data-ficha="B"'));
+  assert.match(so, /2 de 3 frascos \(Rosal, Sultão\)/);
+  assert.match(so, /data-multi-su="arq" value="Monge">/);
+  const tudo = rk(telaAnalises(base));
+  assert.ok(tudo.includes('data-ficha="B"'));
+});

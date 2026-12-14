@@ -26,14 +26,15 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.73";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.74";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
   filtro: ler("filtro", {}), pbFaixa: null, arquetipos: [], gaps: [], sub: carregarSub(), exp: ler("exp", "tudo"), sim: null, verGaps: false,
   mercadoBase: null, mercadoErro: null, mf: ler("mf", {}), mfLimite: 60, mercadoBaixado: false, criandoMercado: false, salvandoMercado: false,
   mdPer: ler("mdPer", "tudo"),   // mandala da aba Análises: tudo | M (Dia) | N (Noite)
-  mdOc: ler("mdOc", ""),   // mandala: ocasião combinada com o período ("" = todas)
+  mdOc: ler("mdOc", ""),
+  suArq: ler("suArq", []),   // Análises › Dias sem uso: arquétipos marcados ([] = todos)   // mandala: ocasião combinada com o período ("" = todas)
   pbFonte: ler("pbFonte", "gerado"), mapaVista: ler("mapaVista", "td"), mapaVer: ler("mapaVer", "tudo"), usoVer: ler("usoVer", "tudo"), usoNomes: ler("usoNomes", false), mapaRot: ler("mapaRot", "todos"),
   rodaVer: ler("rodaVer", ler("rodaCusto", true) ? "tudo" : "grade"),   // migra o antigo liga/desliga da camada custo
   am: ler("am", {}), amBaixando: false, amBaixadas: false, amErro: null };
@@ -257,7 +258,7 @@ function render() {
   };
   try {
     let html = ({ hoje: telaHoje, registrar: telaRegistrar, ajustes: telaAjustes,
-      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes }) }[S.aba])();
+      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq }) }[S.aba])();
     // telas agrupadas: segmentos (sub-abas) logo abaixo do 1º h2; o h2 continua com o nome da sub-aba
     if (SUBS[grupo]) html = html.replace("</h2>", `</h2>${segmentosGrupo(grupo)}`);
     $("#tela").innerHTML = html;
@@ -1202,6 +1203,7 @@ document.addEventListener("click", async e => {
   if (S.multiAberto && !e.target.closest("details.multi")) { S.multiAberto = null; document.querySelectorAll("details.multi[open]").forEach(d => { d.open = false; }); }
   const b = e.target.closest("button, [data-fechar], [data-ficha], [data-merc], [data-amostra]");
   if (!b) return;
+  if (b.dataset.multiLimpar === "su-arq") { S.suArq = []; S.multiAberto = null; gravar("suArq", S.suArq); render(); return; }
   if (b.dataset.multiLimpar) {   // "Limpar" dentro de um filtro de múltipla escolha (col-casa → campo casa)
     const k = b.dataset.multiLimpar.replace(/^col-/, "");
     S.filtro = { ...S.filtro, [k]: [] }; S.multiAberto = null; gravar("filtro", S.filtro); render(); return;
@@ -1376,6 +1378,11 @@ document.addEventListener("change", e => {
     const k = el.dataset.multiCol, s = new Set(listaFiltro(S.filtro[k]));
     if (el.checked) s.add(el.value); else s.delete(el.value);
     S.filtro = { ...S.filtro, [k]: [...s] }; S.multiAberto = `col-${k}`; gravar("filtro", S.filtro); render(); return;
+  }
+  if (el.dataset.multiSu) {   // Análises › Dias sem uso: filtro de arquétipo
+    const s = new Set(listaFiltro(S.suArq));
+    if (el.checked) s.add(el.value); else s.delete(el.value);
+    S.suArq = [...s]; S.multiAberto = "su-arq"; gravar("suArq", S.suArq); render(); return;
   }
   if (/^col-(arq|faixa|oc|casa|tier|eixo|am|camada)$/.test(el.id || "")) { S.filtro = { ...S.filtro, [el.id.slice(4)]: el.value }; gravar("filtro", S.filtro); render(); return; }
   if (el.id === "wr-mes") { S.wrMes = el.value; render(); return; }
