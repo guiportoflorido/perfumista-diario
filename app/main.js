@@ -26,7 +26,7 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.77";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.78";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -301,20 +301,115 @@ function blocoAvisosTiers() {
   return itens.length ? `<div class="bloco" id="avisosTiers"><h3>Dados · aba Tiers × grade</h3><ul class="avisos">${itens.join("")}</ul></div>` : "";
 }
 
+// A capa usa a mesma recomendação e o mesmo formulário dos cartões detalhados.
+function capa(dia) {
+  const cod = slotDaHora(dia), slot = slotHoraRes(dia);
+  const uso = historico().filter(r => r.data === dia.data && slotBase(r.slot) === cod).at(-1);
+  const top = slot?.top[0];
+  const f = uso ? S.frascos.find(x => x.nome === uso.perfume) : top;
+  const nome = uso?.perfume || f?.nome;
+  if (!nome) return "";
+  const foto = f && fotoMini(doMercado(f.casa, nome), "capa-foto");
+  const periodo = cod === "M" ? "dia" : "noite";
+  const sprays = uso ? uso.sprays : ajustarSprays(top.r.f, top.sprays, ajSpray());
+  const rotulo = uso ? "Registrado" : cod === "M" ? "Escolha do dia" : "Escolha da noite";
+  return `<section class="capa ${periodo}" aria-label="${rotulo}">
+    <div class="vitrine" aria-hidden="true">
+      <svg viewBox="0 0 120 176" fill="none" stroke="currentColor" stroke-width="1.4">
+        <rect x="36" y="12" width="48" height="23" rx="3" fill="currentColor"/>
+        <path d="M44 35v12h32V35M15 65h90M15 148h90M23 149v6h74v-6"/>
+        <rect x="15" y="47" width="90" height="114" rx="10"/>
+        <rect x="30" y="80" width="60" height="54" rx="1"/>
+        <path d="M48 91h24M48 123h24"/>
+        <text x="60" y="115" fill="currentColor" stroke="none" font-family="Georgia,serif" font-size="24" text-anchor="middle">P</text>
+      </svg>${foto || ""}
+    </div>
+    <div class="edicao">${rotulo}</div>
+    <h2>${esc(nome)}</h2>
+    ${f ? `<div class="capa-casa">${esc(f.casa)} · ${esc(f.arquetipo)}</div>` : ""}
+    <div class="dose">${sprays ? esc(String(sprays)) + " sprays" : ""}${uso ? (uso.pendente ? " · na fila" : "") : " · até " + vivoTxt(top)}</div>
+    <div class="atalhos">
+      ${uso ? '<button data-atalho="historico">Histórico</button>' :
+      `<button data-usei="${esc(nome)}" data-slot="${cod}" data-sprays="${top.sprays}" data-ajustado="${sprays}">Usei este</button>`}
+      <button data-opcoes="${cod}">Ver opções ↓</button>
+    </div>
+  </section>`;
+}
+
+const normalizarBusca = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "");
+function instalarBusca() {
+  document.addEventListener("error", e => {
+    if (e.target.matches?.(".capa-foto, .achado img")) e.target.remove();
+  }, true);
+  const dialog = $("#busca"), campo = $("#consulta"), lista = $("#resultados");
+  function listar() {
+    const termos = normalizarBusca(campo.value.trim()).split(/\s+/);
+    const itens = S.frascosAtivos.filter(f => {
+      const texto = normalizarBusca([f.nome, f.casa, f.arquetipo].join(" "));
+      return termos.every(t => texto.includes(t));
+    }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    $("#totalBusca").textContent = itens.length === 1 ? "1 perfume" : itens.length + " perfumes";
+    lista.innerHTML = itens.map(f => `<div class="achado">
+      <button data-ficha="${esc(f.nome)}" ${S.fichas[f.nome] ? "" : "disabled"}>
+        ${fotoMini(doMercado(f.casa, f.nome)) || arqIcone(f.arquetipo, 28)}
+        <span><strong>${esc(f.nome)}</strong><small>${esc(f.casa)} · ${esc(f.arquetipo)}</small></span>
+      </button>
+      <button class="btn sec peq" data-rapido="${esc(f.nome)}" aria-label="Registrar ${esc(f.nome)}">Registrar</button>
+    </div>`).join("") || '<p class="nota">Nenhum perfume encontrado. Tente outra casa ou arquétipo.</p>';
+    lista.scrollTop = 0;
+  }
+  function abrir() {
+    if (!S.frascosAtivos?.length || $("#folha").firstElementChild || document.querySelector("dialog[open]")) return;
+    campo.value = "";
+    listar();
+    dialog.showModal();
+    campo.focus();
+  }
+  $("#lupa").onclick = abrir;
+  campo.oninput = listar;
+  dialog.onclick = e => {
+    const b = e.target.closest("button");
+    if (!b && e.target !== dialog) return;
+    e.stopPropagation();
+    dialog.close();
+    if (b?.dataset.ficha) {
+      abrirFicha(b.dataset.ficha);
+      $("#folha button")?.focus({ preventScroll: true });
+    }
+    if (b?.dataset.rapido) {
+      const perfume = b.dataset.rapido, slot = slotDaHora();
+      if ($("#rg-perfume")) {
+        $("#rg-perfume").value = perfume;
+        $("#rg-sprays").focus();
+        return;
+      }
+      abrirRegistro({ perfume, slot, sugerido: sugeridoHoje(slot, perfume) });
+    }
+  };
+  document.addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      abrir();
+    }
+  });
+}
+instalarBusca();
+
 function telaHoje() {
   const dia = estadoDia(), c = S.clima;
   const t0 = new Date(dia.data + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
   const titulo = t0.charAt(0).toUpperCase() + t0.slice(1);
-  if (S.carregandoClima && !c) return `<h2>${esc(titulo)}</h2><p class="nota">Buscando a previsão para ${esc(ajustes().local)}…</p>`;
+  if (S.carregandoClima && !c) return `<h2 class="data-hoje">${esc(titulo)}</h2><p class="nota">Buscando a previsão para ${esc(ajustes().local)}…</p>`;
   const nome = nomeHoje(dia, c);
   return `
-  <h2>${esc(titulo)}</h2>
+  <h2 class="data-hoje">${esc(titulo)}</h2>
   ${nome ? `<p class="nome-dia">${esc(nome)}</p>` : ""}
+  ${capa(dia)}
   ${bannerWrapped()}
   ${blocoSync()}
   ${blocoClima(c, dia)}
   ${blocoContexto(dia)}
-  ${S.erroMotor ? `<div class="bloco"><p class="erro-txt">Não consegui rodar a recomendação: ${esc(S.erroMotor)}</p></div>` : ""}
+  ${S.erroMotor && (!c || (c.Tmin && c.Tmax)) ? `<div class="bloco"><p class="erro-txt">Não consegui rodar a recomendação: ${esc(S.erroMotor)}</p></div>` : ""}
   ${S.resultado ? (() => {
     const slots = S.resultado.slots;
     if (slots.length < 2) return slots.map(s => blocoSlot(s, true)).join("");   // "Só um perfume hoje": um slot só, sempre aberto
@@ -350,8 +445,9 @@ function blocoClima(c, dia) {
   const sel = f => (f.fonte.startsWith("manual") ? `<span class="selo manual">manual</span>` : f.tipo === "previsto" ? `<span class="selo">previsto</span>` : f.tipo === "observado" ? `<span class="selo">observado</span>` : "");
   const td = c.Td;
   return `<section class="bloco" aria-label="Clima">
-    <div class="clima-faixas">${fx(c.faixaDia, "☀︎ Slot Dia", "dia")}${dia.soUm ? "" : fx(c.faixaNoite, "☾ Slot Noite", "noite")}</div>
+    <div class="clima-faixas">${fx(c.faixaDia, "☀︎ Dia", "dia")}${dia.soUm ? "" : fx(c.faixaNoite, "☾ Noite", "noite")}</div>
     ${c.avisos.length ? `<ul class="avisos">${c.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+    ${!c.Tmin || !c.Tmax ? '<div class="linha-flex"><button class="btn" data-temperatura>Informar temperaturas</button><button class="btn sec" data-acao="clima">Tentar novamente</button></div>' : ""}
     <details class="clima-mais" ${Object.keys(dia.override).length ? "open" : ""}><summary>Detalhes do clima e ajuste manual</summary>
     <dl class="fontes">
       <dt>Temperatura</dt><dd>${c.Tmin ? `${nf(c.Tmin.v)}→${nf(c.Tmax.v)} °C, pico ${c.pico?.v ?? "—"}h${c.noite23 ? `, 23h ${nf(c.noite23.v)} °C` : ""} <span class="nota">· ${esc(c.Tmax.fonte)}</span>${c.Tmax.fonte === "manual" ? `<span class="selo manual">manual</span>` : ""}` : `<span class="erro-txt">sem dado</span>`}</dd>
@@ -477,8 +573,8 @@ function blocoSlot(s, expandido = true) {
   };
   const segs = (S.resultado.segs || []).filter(g => g.fim > s.ini && g.ini < s.fim).map(g => `${fmtH(Math.max(g.ini, s.ini))}–${fmtH(Math.min(g.fim, s.fim))} ${ROT_OC[g.ocas]} (${AMB[g.amb]}${g.fechado ? ", fechado" : ""})`);
   const estadoUso = u => (u.pendente ? (u.estado === "conflito" ? " · conflito na planilha" : " · na fila para a planilha") : " · na planilha");
-  const bloco = `<section class="grupo" aria-label="Slot ${s.nome}">
-    <div class="slot-cab"><h2>${s.nome === "Dia" ? "☀︎ Slot Dia" : "☾ Slot Noite"}</h2><span class="t">${fmtH(s.ini)}→${fmtH(s.fim)}</span><span class="esp"></span>${s.top.length > 1 && !usado ? `${slotCod === slotDaHora(dia) && ler("chacoalhar", true) && !S.motionOk && movimentoPedePermissao() ? `<button class="chip chip-peq" data-acao="ativar-chacoalho">🎲 ativar chacoalhar</button>` : ""}<button class="btn sec peq roleta-btn" data-roleta-slot="${slotCod}">🎰 Me surpreenda</button>` : ""}</div>
+  const bloco = `<section class="grupo" data-periodo="${slotCod}" tabindex="-1" aria-label="Slot ${s.nome}">
+    <div class="slot-cab"><h2>${s.nome === "Dia" ? "☀︎ Dia" : "☾ Noite"}</h2><span class="t">${fmtH(s.ini)}→${fmtH(s.fim)}</span><span class="esp"></span>${s.top.length > 1 && !usado ? `${slotCod === slotDaHora(dia) && ler("chacoalhar", true) && !S.motionOk && movimentoPedePermissao() ? `<button class="chip chip-peq" data-acao="ativar-chacoalho">🎲 ativar chacoalhar</button>` : ""}<button class="btn sec peq roleta-btn" data-roleta-slot="${slotCod}">🎰 Me surpreenda</button>` : ""}</div>
     ${s.nome === "Dia" ? chips("ocDia", OCAS_DIA, dia.ocDia) + chips("ambDia", AMBIENTES, dia.ambDia) : chips("ocNoite", OCAS_NOITE, dia.ocNoite) + chips("ambNoite", AMBIENTES, dia.ambNoite)}
     <p class="nota">${esc(segs.join(" · "))}</p>
     ${usado ? `<p class="nota">Registrado hoje: <b>${esc(usado.perfume)}</b>${estadoUso(usado)}.${usado.pendente && usado.estado !== "enviado" ? ` <button class="btn sec peq" data-descartar="${esc(usado.id)}">Desfazer</button>` : ""}</p>` : ""}
@@ -491,7 +587,7 @@ function blocoSlot(s, expandido = true) {
   </section>`;
   if (expandido) return bloco;
   const resumo = usado ? `usado: <b>${esc(usado.perfume)}</b>` : `Top 3: ${s.top.slice(0, 3).map(t => esc(t.nome)).join(" · ") || "—"}`;
-  return `<details class="slot-recolhido"><summary><span class="sr-tit">${s.nome === "Dia" ? "☀︎ Slot Dia" : "☾ Slot Noite"}</span><span class="sr-res">${resumo}</span></summary>${bloco}</details>`;
+  return `<details class="slot-recolhido"><summary><span class="sr-tit">${s.nome === "Dia" ? "☀︎ Dia" : "☾ Noite"}</span><span class="sr-res">${resumo}</span></summary>${bloco}</details>`;
 }
 
 function blocoAvancado(dia) {
@@ -535,7 +631,7 @@ function telaColecaoTudo(ctx) {
   const c = cacheAmostras(), semFicha = c?.existe ? decantesDaColecao(amostrasDeLinhas(c.linhas)).filter(a => !comFicha.has(a.nome.toLowerCase())) : [];
   const ca = S.colecaoAba;
   return `<h2>Coleção</h2>
-  <p class="nota">${ca?.n ? `Lida da aba <b>Coleção</b> da planilha (${ca.n} frascos ativos${ca.inativos.length ? `, ${ca.inativos.length} inativo${ca.inativos.length > 1 ? "s" : ""}` : ""}). Para incluir, tirar ou mudar um frasco, edite a aba e sincronize.` : "Base do app (arquivos da pasta spec). Crie a aba Coleção na planilha para gerir a coleção por lá."}</p>
+  <p class="nota">${ca?.n ? `Lida da aba <b>Coleção</b> da planilha (${ca.n} frascos ativos${ca.inativos.length ? `, ${ca.inativos.length} inativo${ca.inativos.length > 1 ? "s" : ""}` : ""}). Para incluir, tirar ou mudar um frasco, edite a aba e sincronize.` : `Minha coleção · ${S.frascosAtivos.length} perfumes`}</p>
   ${ca?.avisos.length ? `<div class="bloco destaque"><p class="nota"><b>Linhas da aba Coleção que não entraram:</b></p><ul class="nota" style="padding-left:18px;margin:4px 0 0">${ca.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : ""}
   ${semFicha.length ? `<div class="bloco destaque"><p class="nota">Decant de 10 ml sem ficha técnica ainda: <b>${esc(semFicha.map(a => `${a.nome} (${a.casa})`).join(", "))}</b>. Peça a ficha ao Claude para ele entrar na coleção e nas sugestões.</p></div>` : ""}
   ${corpo}`;
@@ -1226,6 +1322,20 @@ document.addEventListener("click", async e => {
   if (b.dataset.multiLimpar) {   // "Limpar" dentro de um filtro de múltipla escolha (col-casa → campo casa)
     const k = b.dataset.multiLimpar.replace(/^col-/, "");
     S.filtro = { ...S.filtro, [k]: [] }; S.multiAberto = null; gravar("filtro", S.filtro); render(); return;
+  }
+  if (b.dataset.atalho === "historico") { irPara("historico"); render(); window.scrollTo(0, 0); return; }
+  if (b.hasAttribute("data-temperatura")) {
+    $(".clima-mais").open = $("#ajClima").open = true;
+    $('[data-ov="Tmin"]').focus();
+    return;
+  }
+  if (b.dataset.opcoes) {
+    const alvo = document.querySelector('[data-periodo="' + b.dataset.opcoes + '"]');
+    const detalhes = alvo?.closest("details");
+    if (detalhes) detalhes.open = true;
+    alvo?.focus({ preventScroll: true });
+    alvo?.scrollIntoView({ block: "start" });
+    return;
   }
   if (b.id === "seloGrade") { irPara("ajustes"); render(); window.scrollTo(0, 0); setTimeout(() => $("#avisosTiers")?.scrollIntoView({ block: "center" }), 50); return; }
   if (b.closest("#abas")) { const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); render(); window.scrollTo(0, 0); return; }
