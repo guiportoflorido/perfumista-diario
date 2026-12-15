@@ -26,9 +26,10 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
+import { cena, reagirNota } from "./movimento.js";
 import { telaDNA } from "./dna.js";
 const dna = { dias: 90, mala: 5 };
-export const APP_VERSAO = "5.79";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.80";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -240,6 +241,12 @@ function render() {
   const selo = $("#seloGrade");
   if (selo) selo.hidden = !(S.aba === "hoje" && S.avisosTiers?.divergentes?.length);
   const grupo = grupoDe(S.aba);
+  const anterior = $("#abas [aria-current]");
+  const vista = S.aba === "colecao" ? S.sub.colecao : S.aba === "mercado" ? S.mf.ver : S.aba;
+  const mudouVista = vista !== S.vistaAnimada;
+  const destaque = S.aba === "hoje" ? ".capa" : S.aba === "mercado" ? ".kpis" : null;
+  const aguardando = destaque && !$(destaque, $("#tela"));
+  S.vistaAnimada = vista;
   document.querySelectorAll("#abas button").forEach(b => {
     if (b.dataset.aba === grupo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
@@ -273,6 +280,9 @@ function render() {
     document.querySelectorAll("#tela .tabelao").forEach((t, i) => { const p = antes.tabelas[i]; if (p) { t.scrollTop = p[0]; t.scrollLeft = p[1]; } });
     window.scrollTo(0, antes.y);
   }
+  const chegou = aguardando && $(destaque, $("#tela"));
+  cena($("#tela"), anterior, trocouAba || mudouVista || chegou, S.filtroAnimado);
+  S.filtroAnimado = null;
   if (foco && document.getElementById(foco) && S.aba !== "hoje") {
     const el = document.getElementById(foco); el.focus();
     if (el.type === "search") { const n = el.value.length; try { el.setSelectionRange(n, n); } catch { /* sem seleção */ } }
@@ -1344,6 +1354,7 @@ document.addEventListener("click", async e => {
     const campo = b.dataset.dna;
     if (campo === "registro") { irPara("registrar"); render(); window.scrollTo(0, 0); return; }
     if (campo === "dias" || campo === "mala") {
+      S.filtroAnimado = campo;
       dna[campo] = Number(b.dataset.valor);
       render();
       document.querySelector('[data-dna="' + campo + '"][aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -1367,6 +1378,7 @@ document.addEventListener("click", async e => {
   if (b.dataset.nota !== undefined && b.closest("[data-nota-alvo]")) {
     const g = b.closest("[data-nota-alvo]"), alvo = document.getElementById(g.dataset.notaAlvo);
     const novo = alvo.value === b.dataset.nota ? "" : b.dataset.nota;
+    if (novo) reagirNota(b);
     alvo.value = novo;
     g.querySelectorAll("button[data-nota]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.nota === novo && novo !== "")));
     return;
@@ -1385,7 +1397,7 @@ document.addEventListener("click", async e => {
     toast(`Medições ${med.ativo ? "ligadas" : "desligadas"}${med.ativo ? ` · ${S.medidos.length} frasco${S.medidos.length === 1 ? "" : "s"} corrigido${S.medidos.length === 1 ? "" : "s"}` : ""}.`);
     return;
   }
-  if (b.dataset.hr) { S.hr = { ...S.hr, preset: b.dataset.hr }; gravar("hr", S.hr); render(); return; }
+  if (b.dataset.hr) { S.filtroAnimado = "periodo"; S.hr = { ...S.hr, preset: b.dataset.hr }; gravar("hr", S.hr); render(); return; }
   if (b.dataset.edWish) { const p = (listaMercado().lista || []).find(x => x.casa + "||" + x.nome === b.dataset.edWish); if (p) editarCelula(b, p, "Wishlist", p.wish ? "" : "✓"); return; }
   if (b.dataset.merc) { S.confirmandoRemocao = false; abrirMercado(b.dataset.merc); return; }
   if (b.dataset.fotoRemover) { removerFoto(b.dataset.fotoRemover); return; }
