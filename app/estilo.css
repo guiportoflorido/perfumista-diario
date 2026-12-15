@@ -515,7 +515,7 @@ select[disabled], input[readonly], textarea[readonly] { opacity: .75; }
   background: color-mix(in srgb, var(--cor) 14%, transparent); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--cor) 12%, transparent); }
 .carimbo .cu { position: absolute; top: -7px; right: -5px; background: var(--cor); color: #111; font: 800 10.5px var(--f-num); padding: 2px 6px; border-radius: 99px; }
 .tela.entra .carimbo.ok { animation: carimba .4s cubic-bezier(.2, .9, .3, 1.6) backwards; animation-delay: 250ms; }
-@keyframes carimba { from { transform: scale(1.6) rotate(-20deg); opacity: 0; } }
+@keyframes carimba { from { transform: scale(1.12) rotate(-9deg); opacity: 0; } }
 .btn.perigo { background: var(--erro); color: #fff; }
 .tabelao .c-wish { min-width: 64px; text-align: center; }
 .tabelao td.c-wish .estrela { font-size: 16px; color: var(--tS); }
@@ -973,3 +973,22 @@ body:has(#busca[open]) { overflow: hidden; }
 .dna-link { border: none; background: none; font-weight: 600; text-align: left; padding: 6px 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--leve); cursor: pointer; overflow-wrap: anywhere; }
 .dna > .dna-trilho { flex: none; }
 .abas [data-aba="dna"] svg { padding-inline: 3px; }
+
+/* Movimento de navegação e detalhes das interações */
+@media (prefers-reduced-motion: no-preference) {
+  .abas button { position: relative; isolation: isolate; overflow: visible; }
+  .abas button:has(.aba-deslizante) { background: transparent; }
+  .aba-deslizante { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 14px; background: var(--acento-suave); transform-origin: left center; }
+  .tela :is(.btn,.chip), .atalhos button, #lupa, #busca button { transition: scale .17s ease-out, background-color .2s; }
+  :is(.tela,.atalhos,#busca) button:active:not(:disabled), #lupa:active { scale: .95; }
+  .barra .trilho span, .dna-trilho i { transform-origin: left; }
+  .dna-dist i { transform-origin: bottom; }
+  .roda .r-orb { transform-box: fill-box; transform-origin: center; }
+  #busca[open] { animation: abre-busca .25s ease-out; }
+  #busca[open]::backdrop { animation: aparece-fundo .2s ease-out; }
+}
+@keyframes abre-busca { from { opacity: 0; transform: translateY(-14px) scale(.98); } }
+@keyframes aparece-fundo { from { opacity: 0; } }
+.faiscas { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 65; }
+.faiscas i { position: absolute; color: #edbd65; font: 19px/1 Georgia,serif; text-shadow: 0 0 6px #f4c77066; opacity: 0; }
+.faiscas i:nth-child(3n) { color: #74c7ad; }
