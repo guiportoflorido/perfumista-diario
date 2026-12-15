@@ -26,7 +26,9 @@ import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adici
   gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
-export const APP_VERSAO = "5.78";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+import { telaDNA } from "./dna.js";
+const dna = { dias: 90, mala: 5 };
+export const APP_VERSAO = "5.79";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -258,7 +260,7 @@ function render() {
   };
   try {
     let html = ({ hoje: telaHoje, registrar: telaRegistrar, ajustes: telaAjustes,
-      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq, muArq: S.muArq }) }[S.aba])();
+      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), dna: () => telaDNA(ctx, dna), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq, muArq: S.muArq }) }[S.aba])();
     // telas agrupadas: segmentos (sub-abas) logo abaixo do 1º h2; o h2 continua com o nome da sub-aba
     if (SUBS[grupo]) html = html.replace("</h2>", `</h2>${segmentosGrupo(grupo)}`);
     $("#tela").innerHTML = html;
@@ -1338,6 +1340,16 @@ document.addEventListener("click", async e => {
     return;
   }
   if (b.id === "seloGrade") { irPara("ajustes"); render(); window.scrollTo(0, 0); setTimeout(() => $("#avisosTiers")?.scrollIntoView({ block: "center" }), 50); return; }
+  if (b.dataset.dna) {
+    const campo = b.dataset.dna;
+    if (campo === "registro") { irPara("registrar"); render(); window.scrollTo(0, 0); return; }
+    if (campo === "dias" || campo === "mala") {
+      dna[campo] = Number(b.dataset.valor);
+      render();
+      document.querySelector('[data-dna="' + campo + '"][aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (b.closest("#abas")) { const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); render(); window.scrollTo(0, 0); return; }
   if (b.dataset.subGrupo) {   // trocar de sub-aba sem rolar para o topo
     const g = b.dataset.subGrupo; S.sub = { ...S.sub, [g]: b.dataset.sub }; gravar("sub", S.sub);
