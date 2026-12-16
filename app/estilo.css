@@ -327,7 +327,7 @@ select[disabled], input[readonly], textarea[readonly] { opacity: .75; }
 /* ── tabelão do mercado ── */
 .tabelao { overflow: auto; max-height: 72vh; background: var(--sup); border-radius: var(--r); box-shadow: var(--sombra); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .tabelao:focus-visible { outline: 2px solid var(--acento); }
-.tabelao table { border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 1.4; min-width: 1220px; }
+.tabelao table { border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 1.4; min-width: 1340px; }
 .tabelao thead th { position: sticky; top: 0; z-index: 2; background: var(--sup2); text-align: left; padding: 0; border-bottom: .5px solid var(--linha); white-space: nowrap; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tabelao thead th { background: var(--afund); } }
 :root[data-theme="dark"] .tabelao thead th { background: var(--afund); }
@@ -992,3 +992,17 @@ body:has(#busca[open]) { overflow: hidden; }
 .faiscas { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 65; }
 .faiscas i { position: absolute; color: #edbd65; font: 19px/1 Georgia,serif; text-shadow: 0 0 6px #f4c77066; opacity: 0; }
 .faiscas i:nth-child(3n) { color: #74c7ad; }
+
+/* Mercado: amostras sinalizadas na própria lista (coluna Amostra + 🧪 no nome) */
+.kpi-btn { all: unset; cursor: pointer; background: var(--sup); border-radius: var(--r); padding: 10px 10px; display: flex; flex-direction: column; gap: 3px; min-width: 0; box-shadow: var(--sombra); }
+.kpi-btn:focus-visible { outline: 2px solid var(--acento); }
+.am-marca { font-size: 12px; margin-left: 2px; }
+.am-selos { display: flex; flex-wrap: wrap; gap: 4px; }
+.am-selo { all: unset; cursor: pointer; font: 600 12px/1.2 var(--f); padding: 4px 8px; border-radius: 99px; background: var(--afund); color: var(--suave); white-space: nowrap; }
+.am-selo small { font-weight: 500; opacity: .8; }
+.am-selo.am-pend { background: color-mix(in srgb, var(--alerta) 15%, transparent); color: var(--alerta); }
+.am-selo.am-teste { background: var(--acento-suave); color: var(--acento); }
+.am-selo.am-ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.am-selo.am-esg { background: transparent; color: var(--leve); text-decoration: line-through; }
+.am-selo:focus-visible { outline: 2px solid var(--acento); }
+.tabelao td.c-amostra { min-width: 120px; }

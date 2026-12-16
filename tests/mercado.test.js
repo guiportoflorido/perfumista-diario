@@ -1,7 +1,7 @@
 // Aba Mercado no app: tier/posse da aba Tiers vencem, linhas para criar a aba, filtros e ordem, campos alterados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { baseComTiers, linhasParaCriar, deLinhas, filtrar, camposAlterados, COLS, telaMercado } from "../app/mercado.js";
+import { baseComTiers, linhasParaCriar, deLinhas, filtrar, camposAlterados, COLS, telaMercado, fichaEditavel, chave as chaveM } from "../app/mercado.js";
 
 const base = [
   { casa: "Amouage", nome: "Decision", tier: "A", posse: "", arquetipo: "Monge", resumo: "incenso", topo: "a", coracao: "b", base: "c", nariz: "", wish: false },
@@ -95,19 +95,41 @@ test("filtros iguais aos de Amostras: casa, arquétipo/tier/posse “sem”, amo
   assert.match(h, /id="mf-casa"/); assert.match(h, /id="mf-tier"/); assert.match(h, /id="mf-am"/); assert.match(h, /data-acao="mf-limpar"/);
 });
 
-test("Mercado e Amostras na mesma tela: seletor Perfumes/Amostras e filtros compartilhados", () => {
-  const l = [{ casa: "Amouage", nome: "Search", tier: "A", posse: "Amostra", arquetipo: "Monge" }];
-  const base = { lista: l, fonte: "planilha", arquetipos: [{ nome: "Monge", cor: "#000" }], limite: 60, amostras: new Map(), nAmostras: 3 };
-  const p = telaMercado({ ...base, filtro: {} });
-  assert.match(p, /data-mf="ver" data-v="amostras" aria-selected="false">Amostras · 3/);
-  assert.match(p, /id="mf-am"/);
-  const va = { topo: "<p>TOPO</p>", chips: "<i>CHIPS</i>", campos: "<i>DONO</i>", corpo: "<p>TABELA</p>", n: 1, total: 4, casas: ["Xerjoff"] };
-  const a = telaMercado({ ...base, filtro: { ver: "amostras", am: "tem" }, vistaAmostras: va });
-  assert.match(a, /aria-selected="true">Amostras/);
-  assert.match(a, /TOPO[\s\S]*CHIPS[\s\S]*DONO[\s\S]*id="mf-arq"[\s\S]*1 de 4 amostras[\s\S]*TABELA/);
-  assert.doesNotMatch(a, /id="mf-am"|perfumes na base|Mercado × coleção/);
-  assert.match(a, /<option value="Xerjoff"/);
-  assert.doesNotMatch(a, /Limpar filtros/);   // "am" escondido não conta como filtro na vista de amostras
+test("Mercado: lista única, amostras sinalizadas na própria tabela e sem seletor Perfumes/Amostras", () => {
+  const l = [{ casa: "Amouage", nome: "Search", tier: "A", posse: "Amostra", arquetipo: "Monge" },
+    { casa: "Amouage", nome: "Decision", tier: "", posse: "", arquetipo: "Monge" },
+    { casa: "Amouage", nome: "Purpose", tier: "B", posse: "Amostra", arquetipo: "Monge" }];
+  const am = new Map([[chaveM("Amouage", "Search"), [{ id: "a1", casa: "Amouage", nome: "Search", status: "Em teste", dono: "Bia", tipo: "Amostra" }]],
+    [chaveM("Amouage", "Decision"), [{ id: "a2", casa: "Amouage", nome: "Decision", status: "Esgotado", dono: "Gui", tipo: "Decant", ml: "10" }]]]);
+  const fora = [{ id: "a3", casa: "Xerjoff", nome: "Udem", status: "Pendente", m: null }];
+  const base = { lista: l, fonte: "planilha", arquetipos: [{ nome: "Monge", cor: "#000" }], limite: 60, amostras: am, nAmostras: 1, foraMercado: fora,
+    sem: [l[2]], podeAmostra: true };
+  const h = telaMercado({ ...base, filtro: { ver: "amostras" } });   // "ver" salvo pela versão antiga não muda nada
+  assert.doesNotMatch(h, /data-mf="ver"|role="tab"/);
+  assert.match(h, /3 perfumes\./);
+  assert.match(h, /data-amostra="a1"[^>]*>em teste <small>Bia<\/small>/);
+  assert.match(h, /data-amostra="a2"[^>]*>saiu <small>decant 10 ml<\/small>/);
+  assert.equal((h.match(/am-marca/g) || []).length, 1);   // 🧪 só para amostra em mãos (esgotada não conta)
+  assert.match(h, /Amostras sem linha no Mercado · 1[\s\S]*data-amostra="a3"/);
+  assert.match(h, /sem lançamento na aba Amostras · 1[\s\S]*data-am-nova="Amouage\|\|Purpose"/);
+  assert.match(h, /data-acao="nova-amostra"/);
+  assert.match(h, /data-mf="am" data-v="tem"><span class="v">1<\/span><span class="l">amostras em mãos/);
+  const nomes = f => filtrar(l, f, { amostras: am }).map(p => p.nome).sort();
+  assert.deepEqual(nomes({ am: "tem" }), ["Search"]);
+  assert.deepEqual(nomes({ am: "bia" }), ["Search"]);
+  assert.deepEqual(nomes({ am: "Em teste" }), ["Search"]);
+  assert.deepEqual(nomes({ am: "Esgotado" }), ["Decision"]);
+  assert.deepEqual(nomes({ am: "nao" }), ["Decision", "Purpose"]);
+  assert.deepEqual(filtrar(l, { ords: [{ k: "amostra", dir: "asc" }] }, { amostras: am }).map(p => p.nome), ["Search", "Decision", "Purpose"]);
+});
+
+test("ficha do perfume no Mercado mostra as amostras dele e o botão de lançar", () => {
+  const p = { casa: "Amouage", nome: "Search", tier: "A", posse: "Amostra", arquetipo: "Monge" };
+  const f = fichaEditavel(p, { arquetipos: [], editavel: true, amostras: [{ id: "a1", nome: "Search", status: "Pendente", dono: "Gui", tipo: "Amostra" }] });
+  assert.match(f, /data-am-nova="Amouage\|\|Search"/);
+  assert.match(f, /data-amostra="a1"[^>]*>a testar/);
+  assert.match(fichaEditavel(p, { arquetipos: [], editavel: true, amostras: [] }), /Nenhuma amostra ou decant lançado/);
+  assert.doesNotMatch(fichaEditavel(p, { arquetipos: [], editavel: true }), /Lançar amostra/);
 });
 
 test("busca do Mercado ignora apóstrofo curvo do iPhone (Bois d’Hiver)", () => {
