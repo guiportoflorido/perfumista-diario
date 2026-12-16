@@ -132,7 +132,7 @@ test("rotação do motor: 2ª aplicação conta como uso, o mesmo perfume no mes
 test("resumoMes: mês vazio → tudo nulo", async () => {
   const { resumoMes } = await import("../app/estatisticas.js");
   const r = resumoMes([{ data: "2026-10-01", slot: "M", perfume: "Odéon" }], frascos, 2026, 11);
-  for (const k of ["total", "distintos", "frascoDoMes", "arquetipo", "maisQuente", "maisFrio", "resgates", "notaMedia", "sequencia", "subidao", "material"]) assert.equal(r[k], null, k);
+  for (const k of ["total", "distintos", "frascoDoMes", "arquetipo", "maisQuente", "maisFrio", "resgates", "notaMedia", "sequencia", "material"]) assert.equal(r[k], null, k);
 });
 
 test("resumoMes: frasco do mês, arquétipo dominante, extremos, resgates, nota e sequência sem repetir arquétipo", async () => {
@@ -156,7 +156,6 @@ test("resumoMes: frasco do mês, arquétipo dominante, extremos, resgates, nota 
   assert.deepEqual(r.resgates, ["Odéon", "Amyris Homme Extrait"]);
   assert.equal(r.notaMedia, 4);
   assert.equal(r.sequencia, 6);   // Météore e Tygar agora são ambos Mediterrâneo
-  assert.equal(r.subidao, null);
   assert.equal(r.dias.get("2026-10-05"), "Confeiteiro"); assert.equal(r.dias.size, 14);
   assert.ok(typeof r.material === "string");
 });
@@ -165,11 +164,11 @@ test("storiesDoMes: 6 a 8 stories, pula campos nulos, termina na grade dos dias;
   const { storiesDoMes } = await import("../app/wrapped.js");
   const base = { total: 20, distintos: 7, totalGrade: 70, frascoDoMes: { nome: "Météore", n: 6, nota: 4, arquetipo: "Geólogo" }, arquetipo: { nome: "Geólogo", pct: .3 },
     maisQuente: { data: "2026-10-03", T: 31, perfume: "Tygar Extrait" }, maisFrio: { data: "2026-10-05", T: 15, perfume: "Amyris Homme Extrait" },
-    resgates: ["Odéon"], notaMedia: 4, sequencia: 8, subidao: { nome: "Liwa", de: 1500, para: 1540, ganho: 40 }, material: "Vetiver", dias: new Map([["2026-10-05", "Lareira"]]) };
+    resgates: ["Odéon"], notaMedia: 4, sequencia: 8, material: "Vetiver", dias: new Map([["2026-10-05", "Lareira"]]) };
   const st = storiesDoMes(base, 2026, 10);
   assert.equal(st.length, 8);
   assert.equal(st.at(-1).numero, "Outubro foi Vetiver"); assert.equal(st.at(-1).dias.length, 31); assert.equal(st.at(-1).dias[4], "Lareira");
-  const pouco = storiesDoMes({ ...base, maisQuente: null, maisFrio: null, resgates: null, subidao: null }, 2026, 10);
+  const pouco = storiesDoMes({ ...base, maisQuente: null, maisFrio: null, resgates: null }, 2026, 10);
   assert.equal(pouco.length, 6);
   for (const s of pouco) assert.ok(!/\bnull\b|undefined|NaN/.test(s.numero + s.frase), s.rotulo);
   assert.deepEqual(storiesDoMes({ total: null }, 2026, 11), []);

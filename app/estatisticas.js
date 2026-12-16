@@ -233,13 +233,13 @@ export function ajustarSprays(f, sprModelo, aj) {
 
 // ───────────────────────── Wrapped do mês ─────────────────────────
 /** Resumo de um mês (mes 1–12) para o Wrapped. Só Dia e Noite, só frascos da grade. Campo sem dado = null (o story
- *  correspondente é pulado). `duelos` (opcional, do Elo) dá o maior subidão do mês; `eloDe(duelos)` → Map nome → {rating}. */
-export function resumoMes(hist, frascos, ano, mes, { duelos = [], eloDe = null } = {}) {
+ *  correspondente é pulado). */
+export function resumoMes(hist, frascos, ano, mes) {
   const pref = `${ano}-${String(mes).padStart(2, "0")}`;
   const grade = new Map(frascos.filter(daGrade).map(f => [f.nome, f]));
   const doMes = hist.filter(r => ehUso(r) && grade.has(r.perfume) && r.data.startsWith(pref));
   const nulo = { total: null, distintos: null, totalGrade: grade.size, frascoDoMes: null, arquetipo: null, maisQuente: null, maisFrio: null,
-    resgates: null, notaMedia: null, sequencia: null, subidao: null, material: null, dias: new Map() };
+    resgates: null, notaMedia: null, sequencia: null, material: null, dias: new Map() };
   if (!doMes.length) return nulo;
   const num = v => { const n = v === "" || v == null ? NaN : Number(String(v).replace(",", ".")); return Number.isFinite(n) ? n : null; };
   // frasco do mês: mais usos; empate → maior NotaDia média
@@ -277,16 +277,6 @@ export function resumoMes(hist, frascos, ano, mes, { duelos = [], eloDe = null }
     const cont = ant && diasEntre(d, ant) === 1 && ![...arqsDia.get(d)].some(a => arqsDia.get(ant).has(a));
     atual = cont ? atual + 1 : 1; seq = Math.max(seq, atual); ant = d;
   }
-  // subidão de Elo no mês
-  let subidao = null;
-  const dMes = duelos.filter(d => d.data.startsWith(pref));
-  if (eloDe && dMes.length) {
-    const ini = eloDe(duelos.filter(d => d.data < pref + "-01")), fim = eloDe(duelos.filter(d => d.data <= pref + "-31"));
-    for (const nome of new Set(dMes.flatMap(d => [d.a, d.b]))) {
-      const de = ini.get(nome)?.rating ?? 1500, para = fim.get(nome)?.rating ?? 1500;
-      if (para - de > 0 && (!subidao || para - de > subidao.ganho)) subidao = { nome, de, para, ganho: para - de };
-    }
-  }
   // material mais frequente dos nomes dos dias
   const mats = new Map();
   for (const [d, a] of dias) { const m = materialDoDia(d, a); if (m) mats.set(m, (mats.get(m) || 0) + 1); }
@@ -294,7 +284,7 @@ export function resumoMes(hist, frascos, ano, mes, { duelos = [], eloDe = null }
   return { total: doMes.length, distintos: por.size, totalGrade: grade.size,
     frascoDoMes: { nome: nomeTop, n: cTop.n, nota: media(cTop.notas), arquetipo: grade.get(nomeTop).arquetipo },
     arquetipo: { nome: arq, pct: nArq / doMes.length }, maisQuente: ext(1), maisFrio: ext(-1),
-    resgates: resgates.length ? resgates : null, notaMedia: media(notas), sequencia: seq >= 2 ? seq : null, subidao, material, dias };
+    resgates: resgates.length ? resgates : null, notaMedia: media(notas), sequencia: seq >= 2 ? seq : null, material, dias };
 }
 
 // ───────────────────────── Análises (aba Mais › Análises) ─────────────────────────
