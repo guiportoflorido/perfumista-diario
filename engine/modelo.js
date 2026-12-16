@@ -420,7 +420,8 @@ export function rodar(txt, frascos, opts = {}) {
     const res = frascos.map(f => avaliar(f, passos, d, slot)).filter(Boolean);
     const porScore = (a, b) => b.score - a.score;
     const grade = res.filter(r => r.f.camada !== "custo" && !r.fora).sort(porScore);
-    const custo = res.filter(r => r.f.camada === "custo" && !r.fora).sort(porScore);
+    // camada Brasil (decisão dele, 16/dez/2026): é custo que ele escolhe à mão para academia/praia — fora da rotação sugerida
+    const custo = res.filter(r => r.f.camada === "custo" && !r.f.brasil && !r.fora).sort(porScore);
     const fora = res.filter(r => r.fora && r.f.camada !== "custo" && (r.f.tier === "S" || r.f.tier === "A"));
     const item = r => {
       const [s, nota] = sprays(r, d, vento);

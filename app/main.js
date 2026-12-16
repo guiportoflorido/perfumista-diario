@@ -27,7 +27,7 @@ import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, r
 import { cena, reagirNota } from "./movimento.js";
 import { telaDNA } from "./dna.js";
 const dna = { dias: 90, mala: 5 };
-export const APP_VERSAO = "5.83";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.84";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -589,7 +589,7 @@ function blocoSlot(s, expandido = true) {
     ${s.testar ? `<p class="onde">★ ${s.testar.nao_encontrado ? `“${esc(s.testar.nao_encontrado)}” não está na base.` : s.testar.fora ? `Testar ${esc(s.testar.nome)}: reprovado neste slot — ${esc(s.testar.fora)}.` : `Testar <b>${esc(s.testar.nome)}</b>: passa nos filtros · ${s.testar.sprays} sprays · score ${s.testar.score.toFixed(0)}${s.testar.pos ? ` (#${s.testar.pos})` : ""}`}</p>${s.testar.r ? porqueHTML(s.testar) : ""}` : ""}
     <div class="lista">${s.top.length ? s.top.slice(0, 3).map((t, i) => card(t, i)).join("") : `<p class="vazio">Nenhum frasco passa nos filtros deste slot.</p>`}</div>
     ${s.top.length > 3 ? `<details class="mais-opcoes"><summary>Ver mais ${s.top.length - 3} opç${s.top.length - 3 > 1 ? "ões" : "ão"}</summary><div class="lista">${s.top.slice(3).map((t, i) => card(t, i + 3)).join("")}</div></details>` : ""}
-    ${s.custo ? `<div class="bloco"><h3>Camada custo${s.custo.some(t => t.r?.f?.brasil) ? " e Brasil" : ""} · corrida/academia</h3>${s.custo.length ? `<div class="lista">${s.custo.map((t, i) => card(t, i, true)).join("")}</div>` : `<p class="nota">Nenhum frasco da camada passa nos filtros.</p>`}</div>` : ""}
+    ${s.custo ? `<div class="bloco"><h3>Camada custo · corrida/academia</h3>${s.custo.length ? `<div class="lista">${s.custo.map((t, i) => card(t, i, true)).join("")}</div>` : `<p class="nota">Nenhum frasco da camada passa nos filtros.</p>`}</div>` : ""}
     ${s.fora_sa.length ? `<details class="fora"><summary>S/A fora neste slot (${s.fora_sa.length})</summary><ul>${s.fora_sa.map(f => `<li><b>${esc(f.nome)}</b> (${f.tier}): ${esc(f.motivo)}</li>`).join("")}</ul></details>` : ""}
   </section>`;
   if (expandido) return bloco;
@@ -1523,7 +1523,7 @@ function previaRoda(g) {
     ${(() => { const ft = fotoMini(doMercado(f.casa, nome), "prev-foto");   // foto do perfume no lugar do ícone do arquétipo, se houver
       return `<span class="prev-ic${ft ? " com-foto" : ""}">${ft || arqIcone(f.arquetipo, 30)}</span>`; })()}
     <span class="prev-tx"><b>${esc(nome)}</b>${tierHTML(f.tier)}<span class="nota">${esc(f.casa)} · ${esc(f.arquetipo)}</span>
-      <span class="prev-meta">${k?.n30 || 0} uso${k?.n30 === 1 ? "" : "s"} em 30 d · último ${quando} · ${f.brasil ? "camada Brasil (academia/corrida)" : f.camada === "custo" ? "camada custo (academia/corrida)" : f.camada === "bia" ? "frasco da Bia" : f.decant ? "decant de 10 ml" : f.janelas == null ? "sem janelas ainda" : `${f.janelas} janelas`}</span>
+      <span class="prev-meta">${k?.n30 || 0} uso${k?.n30 === 1 ? "" : "s"} em 30 d · último ${quando} · ${f.brasil ? "camada Brasil (você escolhe: academia/praia; fora das sugestões)" : f.camada === "custo" ? "camada custo (academia/corrida)" : f.camada === "bia" ? "frasco da Bia" : f.decant ? "decant de 10 ml" : f.janelas == null ? "sem janelas ainda" : `${f.janelas} janelas`}</span>
       ${fi?.perfil ? `<span class="prev-perfil">${esc(fi.perfil)}</span>` : ""}</span>
     <span class="prev-abrir">Abrir ›</span></button>`;
   box.hidden = false;
