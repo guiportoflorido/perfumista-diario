@@ -19,18 +19,17 @@ const quando = d => (d === null ? "sem registro" : d === 0 ? "hoje" : d === 1 ? 
 
 // ───────────────────────── Coleção (tabela) ─────────────────────────
 const COLS_COL = [["nome", "Perfume"], ["casa", "Casa"], ["tier", "Tier"], ["arquetipo", "Arquétipo"], ["eixo", "Eixo"], ["td", "Td"],
-  ["peso", "Peso"], ["doc", "Doçura"], ["janelas", "Janelas"], ["usos", "Usos"], ["elo", "Elo"], ["ultimo", "Último uso"]];
+  ["peso", "Peso"], ["doc", "Doçura"], ["janelas", "Janelas"], ["usos", "Usos"], ["ultimo", "Último uso"]];
 const TD_ROT = { C: "C · carregado", S: "S · seco", N: "N · indiferente" };
 
-const eloDe = x => (x.e && x.e.n >= 5 ? x.e.rating : "");   // Elo só conta com 5+ duelos
 function ordenarColecao(linhas, ords) {
   const v = (k, x) => ({ tier: TIERS_ORD.indexOf(x.f.tier), nome: x.f.nome, casa: x.f.casa, arquetipo: x.f.arquetipo, eixo: x.f.eixo, td: x.f.td,
-    peso: x.f.peso, doc: x.f.doc, janelas: x.f.janelas ?? "", usos: x.k.n, elo: eloDe(x), ultimo: x.k.ultimo || "" }[k]);
+    peso: x.f.peso, doc: x.f.doc, janelas: x.f.janelas ?? "", usos: x.k.n, ultimo: x.k.ultimo || "" }[k]);
   const padrao = (a, b) => TIERS_ORD.indexOf(a.f.tier) - TIERS_ORD.indexOf(b.f.tier) || a.f.nome.localeCompare(b.f.nome, "pt");
   return [...linhas].sort(compararMulti(ords, (k, a, b) => cmpValor(v(k, a), v(k, b)), padrao));
 }
 
-export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqTag, amostras = null, elo = null, multiAberto = null }) {
+export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqTag, amostras = null, multiAberto = null }) {
   const c = contagens(hist, frascos, hoje, { todos: true });
   const nCam = k => frascos.filter(f => camadaDe(f) === k).length;
   const arqs = [...new Set(frascos.map(f => f.arquetipo))].sort((a, b) => a.localeCompare(b));
@@ -45,7 +44,7 @@ export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqT
     if (recorte && !(janelas.get(f.nome) || []).some(j => passa("faixa", j.faixaIdx) && passa("oc", j.ocasiao))) return false;
     if (q && !`${f.nome} ${f.casa} ${f.arquetipo}`.toLowerCase().includes(q)) return false;
     return true;
-  }).map(f => ({ f, k: c.por.get(f.nome), e: elo?.get(f.nome) }));
+  }).map(f => ({ f, k: c.por.get(f.nome) }));
   const ords = ordsDe(filtro, "tier");
   const linhas = ordenarColecao(filtrados, ords);
   const th = ([k, r]) => `<th class="cc-${k}" scope="col">${cabOrd(k, r, ords, "col-ord")}</th>`;
@@ -66,9 +65,9 @@ export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqT
   </div>
   ${linhas.length ? `${painelOrd(ords, COLS_COL, "col")}<div class="tabelao" role="region" aria-label="Tabela da coleção" tabindex="0"><table class="t-colecao">
     <thead><tr><th class="c-n" scope="col">#</th>${COLS_COL.map(th).join("")}</tr></thead>
-    <tbody>${linhas.map(({ f, k, e }, i) => `<tr data-ficha="${esc(f.nome)}" tabindex="0">
+    <tbody>${linhas.map(({ f, k }, i) => `<tr data-ficha="${esc(f.nome)}" tabindex="0">
       <td class="c-n">${i + 1}</td>
-      <td class="c-nome">${esc(f.nome)}${camadaDe(f) === "fora" ? ` <span class="selo aviso" title="Fora da grade">fora</span>` : ""}${camadaDe(f) === "bia" ? ` <span class="selo" title="Frasco da Bia: fica fora do playbook, duelo e ranking">Bia</span>` : ""}${f.brasil ? ` <span class="selo" title="Camada Brasil: como a camada custo — fora do playbook e do Dia/Noite">Brasil</span>` : ""}${f.decant ? ` <span class="selo" title="Decant de 10 ml: conta como coleção enquanto estiver na aba Amostras">decant</span>` : ""}</td>
+      <td class="c-nome">${esc(f.nome)}${camadaDe(f) === "fora" ? ` <span class="selo aviso" title="Fora da grade">fora</span>` : ""}${camadaDe(f) === "bia" ? ` <span class="selo" title="Frasco da Bia: fica fora do playbook">Bia</span>` : ""}${f.brasil ? ` <span class="selo" title="Camada Brasil: como a camada custo — fora do playbook e do Dia/Noite">Brasil</span>` : ""}${f.decant ? ` <span class="selo" title="Decant de 10 ml: conta como coleção enquanto estiver na aba Amostras">decant</span>` : ""}</td>
       <td class="cc-casa">${esc(f.casa)}</td>
       <td class="c-tier">${tierHTML(f.tier)}</td>
       <td class="cc-arquetipo">${arqTag(f.arquetipo)}</td>
@@ -77,10 +76,9 @@ export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqT
       <td class="cc-num">${f.peso}</td><td class="cc-num">${f.doc}</td>
       <td class="cc-num">${f.janelas ?? "—"}</td>
       <td class="cc-num">${k.n}${k.n ? ` <span class="nota">☀︎${k.M} ☾${k.N}</span>` : ""}</td>
-      <td class="cc-num">${e && e.n >= 5 ? Math.round(e.rating) : "—"}</td>
       <td class="cc-ult">${quando(k.dias)}</td>
     </tr>`).join("")}</tbody></table></div>
-  <p class="nota">Toque no cabeçalho para ordenar (vira o 1º critério; os anteriores viram 2º e 3º) e na linha para abrir a ficha. Peso 1–5 · Doçura 0–3 · Td = como reage à umidade · Elo = gosto nos duelos “Qual dos dois?” (— com menos de 5).</p>`
+  <p class="nota">Toque no cabeçalho para ordenar (vira o 1º critério; os anteriores viram 2º e 3º) e na linha para abrir a ficha. Peso 1–5 · Doçura 0–3 · Td = como reage à umidade</p>`
     : `<div class="bloco"><p class="vazio">Nenhum frasco nesse recorte.</p></div>`}`;
 }
 
@@ -227,7 +225,7 @@ function graficoUso({ hist, frascos, ver = "tudo", nomes = false, iconeNome = nu
   </div>`;
 }
 
-export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, duelos = "", iconeNome = null, usoVer = "tudo", usoNomes = false, suArq = [], muArq = [], multiAberto = null }) {
+export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frascos, hist: histTodo, hoje, fila: filaToda, ajSpray, janelas, limiteEsq = 45, hr = {}, arqTag, iconeNome = null, usoVer = "tudo", usoNomes = false, suArq = [], muArq = [], multiAberto = null }) {
   const preset = hr.preset || "tudo";
   const { de, ate } = periodo(preset, hoje, hr.de, hr.ate);
   const dentro = r => (!de || r.data >= de) && r.data <= ate;

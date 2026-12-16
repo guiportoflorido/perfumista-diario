@@ -22,7 +22,6 @@ export function storiesDoMes(r, ano, mes, fotoDe = () => "") {
   if (r.resgates) st.push({ rotulo: "Resgates", numero: String(r.resgates.length), frase: `parado${r.resgates.length > 1 ? "s" : ""} há 45+ dias e de volta: ${r.resgates.slice(0, 4).join(", ")}${r.resgates.length > 4 ? "…" : ""}`, arq: r.arquetipo?.nome });
   if (r.sequencia) st.push({ rotulo: "Variedade", numero: `${r.sequencia} dias`, frase: "seguidos sem repetir o arquétipo do dia anterior", arq: r.arquetipo?.nome });
   if (r.notaMedia != null) st.push({ rotulo: "NotaDia média", numero: nf(r.notaMedia), frase: "de 5 — quanto o perfume combinou com o slot", arq: r.frascoDoMes?.arquetipo });
-  if (r.subidao) st.push({ rotulo: "Subidão no Duelo", numero: `+${Math.round(r.subidao.ganho)}`, frase: `${r.subidao.nome}: Elo ${Math.round(r.subidao.de)} → ${Math.round(r.subidao.para)}`, arq: r.frascoDoMes?.arquetipo });
   const corpo = st.slice(0, 7);
   const dias = Array.from({ length: new Date(ano, mes, 0).getDate() }, (_, i) => r.dias.get(`${ano}-${String(mes).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`) || null);
   corpo.push({ rotulo: `${Mai(m)} ${ano}`, numero: r.material ? `${Mai(m)} foi ${r.material}` : `${Mai(m)} em ${r.total} usos`, frase: "um ícone por dia, na cor do arquétipo", arq: r.arquetipo?.nome, dias, final: true });

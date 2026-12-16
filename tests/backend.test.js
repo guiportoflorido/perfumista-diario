@@ -169,3 +169,8 @@ test("Vivo (11ª coluna): só vivo / fraco / morto ou vazio; editável depois", 
   post({ token: "segredo", acao: "editarRegistro", orig: { data: "2026-10-15", slot: "N", perfume: "Gentle Fluidity Silver" }, linha: 3, campos: { vivo: "morto" } });
   assert.equal(abas["Diário"][2][10], "morto"); assert.equal(abas["Diário"][2][9], "3");
 });
+
+test("Duelos saíram: Code.gs não grava nem lê a aba Duelos", () => {
+  const src = readFileSync(new URL("../backend/Code.gs", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /duelo_registrar|lerDuelos_|registrarDuelos_|ABA_DUELOS/);
+});

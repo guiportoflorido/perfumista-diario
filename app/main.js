@@ -15,22 +15,20 @@ import { renomearFrascos, renomearFichas, renomearPlaybook } from "./nomes.js";
 import { telaMapa } from "./mapa.js";
 import { ROT_OC, OCAS_REGISTRO, ordsDe, tocarOrd, mudarOrds, slotNome, slotBase, slotIcone, opcoesSlot, slotExpandido, listaFiltro } from "./util.js";
 import { definirCores, arqTag, arqIcone, corArq, humorDoSlot, humorSVG } from "./icones.js";
-import { confete, ceuHTML, abrirRoleta, animarSpray, nomeDoDia, definirMateriais, ativarChacoalho, pedirMovimento, movimentoPedePermissao } from "./diversao.js";
+import { ceuHTML, abrirRoleta, animarSpray, nomeDoDia, definirMateriais, ativarChacoalho, pedirMovimento, movimentoPedePermissao } from "./diversao.js";
 import { chave as mercadoChave, telaMercado, fichaEditavel, camposAlterados, baseComTiers, deLinhas, linhasParaCriar, cachePlanilha, baixarMercado, criarNaPlanilha, editarNaPlanilha, adicionarNaPlanilha, removerNaPlanilha, fotoNoCache } from "./mercado.js";
 import { contagens } from "./estatisticas.js";
 import { decantesDaColecao, fichaAmostra, deLinhas as amostrasDeLinhas, juntar, semRegistro, camposAmostra, camposAvaliacaoMexidos, cacheAmostras, baixarAmostras,
   adicionarAmostra, editarAmostra, removerAmostra, novoId } from "./amostras.js";
 import { ler, gravar } from "./store.js";
 import { storiesDoMes, abrirWrapped, MESES } from "./wrapped.js";
-import { lerDuelos, duelosUnificados, pareamento, elo, fmtElo, filaDuelos, adicionarDuelo, enviarDuelos, telaDuelo, telaRanking,
-  gerarCenario, textoCenario, periodoDaHora, CHUVAS, MAE_DA_SUB, brilhaCai, rotuloValor, previsao, ehZebra, META_DIA, plausiveisNoCenario, chavePar } from "./duelo.js";
 import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, removerFotoPlanilha, iniciarFotos, prebaixarFotos } from "./fotos.js";
 
 import { cena, reagirNota } from "./movimento.js";
 import { telaDNA } from "./dna.js";
 const dna = { dias: 90, mala: 5 };
-export const APP_VERSAO = "5.82";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
-const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
+export const APP_VERSAO = "5.83";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+const S = { motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
   filtro: ler("filtro", {}), pbFaixa: null, arquetipos: [], gaps: [], sub: carregarSub(), exp: ler("exp", "tudo"), sim: null, verGaps: false,
@@ -47,21 +45,21 @@ const ajSpray = () => ler("sprays_ajuste", { ativo: false, geral: 0, por: {} });
 // ───────────────────────── 6 abas na barra (Análises é aba própria); S.aba continua com os valores de sempre ─────────────────────────
 // Grupos com sub-abas: Coleção (Roda · Lista · Playbook) · Mercado (Mercado · Amostras) · Mais (Histórico · Ajustes).
 // S.sub guarda a última sub-aba de cada grupo (reabre nela). Coleção absorve o antigo colModo (roda/lista).
-const SUBS = { colecao: [["roda", "Roda"], ["lista", "Lista"], ["mapa", "Mapa"], ["playbook", "Playbook"], ["duelo", "Duelo"], ["ranking", "Ranking"]],
+const SUBS = { colecao: [["roda", "Roda"], ["lista", "Lista"], ["mapa", "Mapa"], ["playbook", "Playbook"]],
   mais: [["historico", "Histórico"], ["ajustes", "Ajustes"]] };
 function carregarSub() {
   const s = ler("sub", null);
-  if (s && s.colecao && s.mercado && s.mais) return s;
+  if (s && s.colecao && s.mercado && s.mais) return ["duelo", "ranking"].includes(s.colecao) ? { ...s, colecao: "roda" } : s;   // Duelo e Ranking saíram (16/dez/2026)
   const antigo = ler("colModo", "roda");                       // migração única do colModo antigo
   const novo = { colecao: antigo === "lista" ? "lista" : "roda", mercado: "mercado", mais: "historico" };
   gravar("sub", novo);
   return novo;
 }
 function grupoDe(aba) {
-  return { colecao: "colecao", playbook: "colecao", duelo: "colecao", ranking: "colecao", mercado: "mercado", amostras: "mercado", historico: "mais", ajustes: "mais" }[aba] || aba;
+  return { colecao: "colecao", playbook: "colecao", mercado: "mercado", amostras: "mercado", historico: "mais", ajustes: "mais" }[aba] || aba;
 }
 function abaDe(grupo, sub) {
-  if (grupo === "colecao") return ["playbook", "duelo", "ranking"].includes(sub) ? sub : "colecao";
+  if (grupo === "colecao") return sub === "playbook" ? sub : "colecao";
   if (grupo === "mercado") return "mercado";   // Amostras virou o filtro “Amostras” dentro do Mercado
   if (grupo === "mais") return SUBS[grupo].some(([v]) => v === sub) ? sub : SUBS[grupo][0][0];
   return grupo;
@@ -72,7 +70,7 @@ function irPara(aba) {
   S.aba = aba;
   const g = grupoDe(aba);
   if (SUBS[g] && aba !== "colecao") { S.sub = { ...S.sub, [g]: aba }; gravar("sub", S.sub); }
-  else if (aba === "colecao" && ["playbook", "duelo", "ranking"].includes(S.sub.colecao)) { S.sub = { ...S.sub, colecao: "roda" }; gravar("sub", S.sub); }
+  else if (aba === "colecao" && S.sub.colecao === "playbook") { S.sub = { ...S.sub, colecao: "roda" }; gravar("sub", S.sub); }
 }
 /** Controle segmentado logo abaixo do h2 das telas agrupadas. */
 function segmentosGrupo(grupo) {
@@ -106,7 +104,7 @@ async function carregarDados() {
 
 function planilha() {
   const p = planilhaCache();
-  return { tiers: lerTiers(p?.tiers), diario: lerDiario(p?.diario), duelos: lerDuelos(p?.duelos), colecao: p?.colecao || null, lido: p?.lido || null };
+  return { tiers: lerTiers(p?.tiers), diario: lerDiario(p?.diario), colecao: p?.colecao || null, lido: p?.lido || null };
 }
 // tiers da planilha e depois as medições na pele: Hoje, Testar, ficha, Coleção e Playbook veem o mesmo frasco
 const opcoesMedicoes = () => ({ ...MEDICOES_PADRAO, ...(ajustes().medicoes || {}) });
@@ -139,18 +137,17 @@ function aplicarPlanilha() {
       S.frascos = S.frascos.map(comJan); r.frascos = r.frascos.map(comJan);
     }
   }
-  // frascos da Bia: só Coleção (lista, roda e mapa) — fora do motor, playbook, duelo, ranking e estatísticas
+  // frascos da Bia: só Coleção (lista, roda e mapa) — fora do motor, playbook e estatísticas
   S.frascosBia = r.frascos.filter(f => f.camada === "bia");
   const m = aplicarMedicoes(r.frascos.filter(f => f.camada !== "bia"), historico(), opcoesMedicoes());
   S.frascosAtivos = m.frascos; S.medidos = m.medidos; S.avisosTiers = r.aplicado ? r.avisos : null;
 }
 const historico = () => diarioUnificado(planilha().diario, fila());
-const duelosTodos = () => duelosUnificados(planilha().duelos, filaDuelos());
 
 async function sincronizar({ silencioso = false } = {}) {
   if (!configurado()) { S.sync = { estado: "sem_config", msg: "" }; return; }
   S.sync = { estado: "sincronizando", msg: "Sincronizando com a planilha…" }; if (!silencioso) render();
-  const env = await enviar(), envD = await enviarDuelos();
+  const env = await enviar();
   let msg = "";
   try { await baixarPlanilha(); aplicarPlanilha(); S.sync = { estado: "ok", msg: "" }; }
   catch (e) { S.sync = { estado: "erro", msg: e.message }; }
@@ -158,7 +155,6 @@ async function sincronizar({ silencioso = false } = {}) {
   if (env.enviadas) msg = `${env.enviadas} registro${env.enviadas > 1 ? "s" : ""} gravado${env.enviadas > 1 ? "s" : ""} na planilha.`;
   if (env.conflitos) msg += ` ${env.conflitos} com slot já ocupado: veja em Registrar.`;
   if (env.erro && !env.rede) msg += ` Planilha recusou: ${env.erro}`;
-  if (envD.erro && !envD.rede) msg += ` Duelos recusados: ${envD.erro}`;
   if (msg) toast(msg.trim());
   recalcular();
 }
@@ -256,7 +252,6 @@ function render() {
   const ctx = { fichas: S.fichas, arqTag, arqIcone, arqDe, hr: S.hr, arquetipos: S.arquetipos, mdPer: S.mdPer, mdOc: S.mdOc,
     frascos: S.frascosAtivos, hist: historico(), hoje: hojeISO(), janelas: S.janelas, filtro: S.filtro, playbook: S.playbook,
     faixaSel: S.pbFaixa ?? S.clima?.faixaDia?.idx ?? 2, fila: fila(), ajSpray: ajSpray(), limiteEdicao: limiteEdicao(hojeISO()), exp: S.exp,
-    elo: S.aba === "colecao" ? elo(duelosTodos(), S.frascosAtivos) : null,
     wrapped: S.aba === "historico" ? blocoWrapped() : "",
     amostras: S.aba === "colecao" ? amostrasEmMaos() : null, multiAberto: S.multiAberto };
   // mesma aba: guarda rolagem da página, das tabelas e painéis abertos para restaurar depois de redesenhar
@@ -267,7 +262,7 @@ function render() {
   };
   try {
     let html = ({ hoje: telaHoje, registrar: telaRegistrar, ajustes: telaAjustes,
-      colecao: () => telaColecaoTudo(ctx), duelo: telaDueloAba, ranking: () => telaRanking({ duelos: duelosTodos(), frascos: S.frascosAtivos, filtro: S.rkFiltro, hoje: hojeISO(), icone: iconeFrasco }), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), dna: () => telaDNA(ctx, dna), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq, muArq: S.muArq }) }[S.aba])();
+      colecao: () => telaColecaoTudo(ctx), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), dna: () => telaDNA(ctx, dna), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq, muArq: S.muArq }) }[S.aba])();
     // telas agrupadas: segmentos (sub-abas) logo abaixo do 1º h2; o h2 continua com o nome da sub-aba
     if (SUBS[grupo]) html = html.replace("</h2>", `</h2>${segmentosGrupo(grupo)}`);
     $("#tela").innerHTML = html;
@@ -1012,7 +1007,7 @@ const mesAnterior = (hoje = hojeISO()) => { const [a, m] = hoje.split("-").map(N
 const nomeMes = am => { const [a, m] = am.split("-").map(Number); return `${MESES[m - 1]} ${a}`; };
 function storiesDe(am) {
   const [a, m] = am.split("-").map(Number);
-  return storiesDoMes(resumoMes(historico(), S.frascosAtivos, a, m, { duelos: duelosTodos(), eloDe: ds => elo(ds, S.frascosAtivos) }), a, m,
+  return storiesDoMes(resumoMes(historico(), S.frascosAtivos, a, m), a, m,
     (nome, tam) => fotoIcone(doMercado(frascoDe(nome)?.casa, nome), tam));
 }
 function abrirWrappedMes(am) {
@@ -1036,73 +1031,6 @@ function blocoWrapped() {
   return `<div class="bloco"><h3>Wrapped</h3>
     <div class="linha-flex"><select id="wr-mes" aria-label="Mês do Wrapped" style="width:auto">${meses.map(m => `<option value="${m}" ${m === sel ? "selected" : ""}>${nomeMes(m)}</option>`).join("")}</select>
     <button class="btn peq" data-acao="wrapped" data-mes="${sel}">Ver Wrapped de ${MESES[Number(sel.slice(5)) - 1]}</button></div></div>`;
-}
-
-// ───────────────────────── duelo (Coleção › Duelo) ─────────────────────────
-/** Par atual (nomes) guardado na sessão: redesenhar a tela não troca o par; escolher ou pular, sim. No modo Cenário,
- *  o cenário também fica na sessão e o pareamento prefere pares de resultado incerto nele. */
-function cenarioAtual() {
-  if (S.dueloModo !== "cenario") return null;
-  if (!S.cenario) S.cenario = gerarCenario(duelosTodos());
-  return S.cenario;
-}
-/** Candidatos do duelo pela situação: no Cenário, envelope e aptidão batem com o cenário; no Agora, só quem passa
- *  nos filtros do motor no slot da hora. Menos de 2 → todos. */
-function candidatosDuelo() {
-  const fs = S.frascosAtivos, cen = cenarioAtual();
-  if (cen) return plausiveisNoCenario(fs, cen);
-  const so = slotHoraRes(), ok = so && new Set(so.ranking.map(r => r.nome));
-  const agora = ok ? fs.filter(f => ok.has(f.nome)) : fs;
-  return agora.filter(f => f.camada === "grade").length >= 2 ? agora : fs;
-}
-function parDuelo() {
-  const fs = S.frascosAtivos, ok = n => fs.some(f => f.nome === n);
-  S.duelosPulados ||= new Set();
-  if (!S.parDuelo || !S.parDuelo.every(ok))
-    S.parDuelo = pareamento(candidatosDuelo(), duelosTodos(), Math.random, cenarioAtual(), S.duelosPulados)?.map(f => f.nome) || null;
-  return S.parDuelo && S.parDuelo.map(n => fs.find(f => f.nome === n));
-}
-function telaDueloAba() {
-  const hoje = hojeISO(), cen = cenarioAtual();
-  return telaDuelo({ par: parDuelo(), nHoje: duelosTodos().filter(d => d.data === hoje).length, modo: S.dueloModo, cenario: cen,
-    seguidos: S.dueloSeguidos || 0, reacao: S.dueloReacao || "",
-    foto: f => iconeFicha(doMercado(f.casa, f.nome), arqIcone(f.arquetipo, 40)) });
-}
-/** Condições reais do momento (modo Agora): faixa e Td do slot da hora, chuva do dia, período pela hora, ocasião dominante. */
-function condicoesAgora(agora) {
-  const c = S.clima, cod = slotDaHora(), so = slotHoraRes();
-  const fx = (cod === "N" ? c?.faixaNoite : c?.faixaDia)?.idx, banda = c?.Td?.banda;
-  return { fx, temp: fx != null ? FAIXAS_CURTAS[fx] : "", td: banda && banda !== "nd" ? banda : "", chuva: c?.chuva ? CHUVAS[c.chuva.v] || "" : "",
-    periodo: periodoDaHora(agora.getHours()), ocasiao: so ? ocasiaoDominante(so) : "", slot: cod };
-}
-/** i = 0 | 1 (vencedor) ou "=" (tanto faz). */
-function escolherDuelo(i) {
-  const par = parDuelo();
-  if (!par || S.dueloAnimando) return;
-  const [a, b] = par, agora = new Date(), empate = i === "=";
-  // reação depois da escolha (nunca antes): zebra contra o modelo, sequência e meta do dia
-  const antes = duelosTodos(), cond = S.dueloModo === "cenario" && S.cenario ? S.cenario : (() => { const c = condicoesAgora(agora); return { temp: c.temp, td: c.td, chuva: c.chuva, periodo: c.periodo, ocasiao: c.ocasiao }; })();
-  const pr = previsao(antes, a.nome, b.nome, cond), nHoje = antes.filter(d => d.data === hojeISO()).length + 1;
-  S.dueloSeguidos = (S.dueloSeguidos || 0) + 1;
-  S.dueloReacao = nHoje === META_DIA ? `🏆 Meta do dia! ${META_DIA} duelos.` : !empate && ehZebra(pr, i === 0) ? "🦓 Zebra! O modelo apostava no outro." :
-    [5, 10, 20, 30, 50].includes(S.dueloSeguidos) ? `🔥 ${S.dueloSeguidos} seguidos!` : "";
-  if (nHoje === META_DIA) setTimeout(() => confete($("#tela .duelo") || document.body), 60);
-  const base = { data: hojeISO(), hora: agora.toTimeString().slice(0, 8), a: a.nome, b: b.nome, vencedor: empate ? "=" : par[i].nome };
-  const mesmo = a.arquetipo === b.arquetipo ? "mesmo arquétipo" : "arquétipos diferentes";
-  if (S.dueloModo === "cenario" && S.cenario) {
-    const c = S.cenario;
-    adicionarDuelo({ ...base, modo: "cenario", contexto: textoCenario(c), temp: c.temp, td: c.td, chuva: c.chuva, periodo: c.periodo, ocasiao: c.ocasiao, sub: c.sub });
-  } else {
-    const c = condicoesAgora(agora);
-    adicionarDuelo({ ...base, modo: "agora", temp: c.temp, td: c.td, chuva: c.chuva, periodo: c.periodo, ocasiao: c.ocasiao, sub: "",
-      contexto: [c.fx != null ? `faixa ${c.fx}` : "", c.slot === "N" ? "Noite" : "Dia", mesmo].filter(Boolean).join(" · ") });
-  }
-  const cards = document.querySelectorAll(".duelo-card");
-  const proximo = () => { S.dueloAnimando = false; S.parDuelo = null; S.cenario = null; render(); };
-  if (empate || matchMedia("(prefers-reduced-motion: reduce)").matches || !cards.length) { proximo(); return; }
-  S.dueloAnimando = true;
-  cards[i].classList.add("vence"); cards[1 - i].classList.add("perde");
-  setTimeout(proximo, 480);
 }
 
 /** Copia o diário do período escolhido; sem permissão de área de transferência (iOS), mostra o texto selecionado. */
@@ -1224,11 +1152,6 @@ function abrirFicha(nome) {
       ${(() => { const its = (S.resultado?.slots || []).map(so => [so, itemDoDia(so, nome)]).filter(([, t]) => t);
         return its.length ? `<dt>Hoje</dt><dd class="ficha-pq">${its.map(([so, t]) => { const pos = so.ranking.findIndex(x => x.nome === nome) + 1;
           return `${so.nome === "Dia" ? "☀︎ Dia" : "☾ Noite"}${pos ? ` · #${pos}` : ""} · score <b>${t.score.toFixed(0)}</b>${porqueHTML(t)}`; }).join("")}</dd>` : ""; })()}
-      ${(() => { const ds = duelosTodos(), e = elo(ds, S.frascosAtivos).get(nome);
-        if (!e?.n) return "";
-        const bc = brilhaCai(ds, nome), it = x => `${esc(rotuloValor(x.k, x.v))} <b>${x.efeito > 0 ? "+" : "−"}${Math.round(Math.abs(x.efeito))}</b> <span class="nota">(${x.n})</span>`;
-        return `<dt>Duelos</dt><dd>Rating ${fmtElo(e.rating)} · ${e.n} duelo${e.n > 1 ? "s" : ""} · ${e.vitorias} vitória${e.vitorias === 1 ? "" : "s"}${e.n < 5 ? ' <span class="nota">(firma com 5+)</span>' : ""}
-          ${bc.brilha.length || bc.cai.length ? `<br>Onde brilha: ${bc.brilha.map(it).join(" · ") || "—"}<br>Onde cai: ${bc.cai.map(it).join(" · ") || "—"}` : ""}</dd>`; })()}
       <dt>Vizinhos</dt><dd>${esc(fi.vizinhos)}</dd>
       <dt>Leitura</dt><dd>${esc(fi.leitura)}</dd>
       <dt>Uso</dt><dd>${ult ? `último em ${esc(ult.data)} (${slotNome(ult.slot)}) · ${usos.length} registro${usos.length > 1 ? "s" : ""} no diário` : "sem registro no diário"}</dd>
@@ -1431,21 +1354,6 @@ document.addEventListener("click", async e => {
   if (b.dataset.ir) { irPara(b.dataset.ir); render(); window.scrollTo(0, 0); return; }
   if (b.dataset.roletaSlot) { abrirRoletaSlot(b.dataset.roletaSlot); return; }
   if (b.dataset.acao === "wrapped") { abrirWrappedMes(b.dataset.mes); render(); return; }
-  if (b.dataset.dueloVence) { escolherDuelo(Number(b.dataset.dueloVence)); return; }
-  if (b.dataset.acao === "duelo-pular") {   // o par pulado não volta nesta sessão
-    if (S.parDuelo) (S.duelosPulados ||= new Set()).add(chavePar(...S.parDuelo));
-    S.parDuelo = null; S.dueloSeguidos = 0; S.dueloReacao = ""; render(); return; }
-  if (b.dataset.acao === "duelo-empate") { escolherDuelo("="); return; }
-  if (b.dataset.acao === "duelo-cenario") { S.cenario = null; S.parDuelo = null; render(); return; }
-  if (b.dataset.dueloModo) { S.dueloModo = b.dataset.dueloModo; gravar("dueloModo", S.dueloModo); S.cenario = null; S.parDuelo = null; render(); return; }
-  if (b.dataset.rkDim) {
-    const k = b.dataset.rkDim, v = b.dataset.rkVal, f = { ...S.rkFiltro };
-    if (f[k] === v) delete f[k]; else f[k] = v;
-    if (k === "sub" && f.sub) f.ocasiao = MAE_DA_SUB[f.sub];                       // a situação traz a ocasião-mãe
-    if (k === "ocasiao" && f.sub && MAE_DA_SUB[f.sub] !== f.ocasiao) delete f.sub;
-    S.rkFiltro = f; gravar("rkFiltro", f); render(); return;
-  }
-  if (b.dataset.acao === "rk-limpar") { S.rkFiltro = {}; gravar("rkFiltro", {}); render(); return; }
   if (b.dataset.acao === "ativar-chacoalho") {
     S.motionOk = await pedirMovimento();
     render(); toast(S.motionOk ? "Chacoalhe para sortear." : "Sem permissão de movimento: use “Me surpreenda”.");
