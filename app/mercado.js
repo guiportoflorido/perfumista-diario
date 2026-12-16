@@ -9,6 +9,8 @@ import { ler, gravar } from "./store.js";
 export const COLS = ["Casa", "Perfume", "Tier", "Posse", "Arquétipo", "Resumo", "Topo", "Coração", "Base", "Nariz", "Wishlist", "Atualizado em"];
 export const POSSES_EDIT = ["", "Frasco Gui", "Frasco Bia", "Amostra", "Amostra Bia", "Avaliado", "a confirmar"];
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+// busca: o iPhone troca ' por ’ sozinho, então apóstrofos (retos e curvos) não contam na comparação
+const normBusca = s => norm(s).replace(/['’‘`´]/g, "");
 export const chave = (casa, nome) => norm(casa) + "|" + norm(nome);
 
 // ───────────────────────── dados ─────────────────────────
@@ -106,7 +108,7 @@ const POSSES_FILTRO = [["", "Todas"], ["Frasco Gui", "Na coleção (Frasco Gui)"
 export const FILTROS_MF = ["q", "tier", "posse", "arq", "wish", "casa", "am"];
 
 export function filtrar(lista, f, { amostras = null } = {}) {
-  const q = norm(f.q);
+  const q = normBusca(f.q);
   return lista.filter(p => {
     if (f.tier === "sem" ? p.tier : f.tier && p.tier !== f.tier) return false;
     if (f.posse === "amostra" ? !/amostra/i.test(p.posse) : f.posse === "nao" ? /frasco/i.test(p.posse) : f.posse === "sem" ? p.posse : f.posse && p.posse !== f.posse) return false;
@@ -116,7 +118,7 @@ export function filtrar(lista, f, { amostras = null } = {}) {
     const w = f.wish === "1" ? "sim" : f.wish;   // "1" = valor salvo pela versão anterior
     if (w === "sim" && !p.wish) return false;
     if (w === "nao" && p.wish) return false;
-    if (q && !norm(`${p.nome} ${p.casa} ${p.nariz} ${p.resumo} ${p.topo} ${p.coracao} ${p.base}`).includes(q)) return false;
+    if (q && !normBusca(`${p.nome} ${p.casa} ${p.nariz} ${p.resumo} ${p.topo} ${p.coracao} ${p.base}`).includes(q)) return false;
     return true;
   }).sort(comparador(ordsDe(f, "tier")));
 }

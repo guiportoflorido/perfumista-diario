@@ -109,3 +109,10 @@ test("Mercado e Amostras na mesma tela: seletor Perfumes/Amostras e filtros comp
   assert.match(a, /<option value="Xerjoff"/);
   assert.doesNotMatch(a, /Limpar filtros/);   // "am" escondido não conta como filtro na vista de amostras
 });
+
+test("busca do Mercado ignora apóstrofo curvo do iPhone (Bois d’Hiver)", () => {
+  const lista = [{ casa: "Ex Nihilo", nome: "Bois d'Hiver", tier: "B", posse: "Avaliado", arquetipo: "Marceneiro", nariz: "", resumo: "", topo: "", coracao: "", base: "", wish: false },
+    { casa: "Ex Nihilo", nome: "Amber Sky", tier: "", posse: "", arquetipo: "", nariz: "", resumo: "", topo: "", coracao: "", base: "", wish: false }];
+  for (const q of ["bois d’hiver", "Bois d'Hiver", "bois dhiver", "BOIS D‘HIVER"])
+    assert.deepEqual(filtrar(lista, { q }).map(p => p.nome), ["Bois d'Hiver"], q);
+});

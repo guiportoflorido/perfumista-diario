@@ -15,6 +15,8 @@ export const STATUS = ["Pendente", "Em teste", "Realizado", "Esgotado"];
 export const ROT_STATUS = { Pendente: "Pendente · a testar", "Em teste": "Em teste · testando agora", Realizado: "Realizado · testada", Esgotado: "Esgotado · saiu" };
 export const MOTIVOS = ["", "Acabou", "Doada", "Trocada", "Descartada", "Perdida"];
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+// busca: o iPhone troca ' por ’ sozinho, então apóstrofos (retos e curvos) não contam na comparação
+const normBusca = s => norm(s).replace(/['’‘`´]/g, "");
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dayNum = iso => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
 export const novoId = () => "am" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -83,7 +85,7 @@ const ordsAm = f => {
 };
 
 export function filtrar(lista, f = {}, { usosDe = null, hoje = hojeISO() } = {}) {
-  const q = norm(f.q);
+  const q = normBusca(f.q);
   const valor = (k, a) => ({ dono: a.dono, status: ORD_STATUS[a.status], tier: ordemTier(a.m?.tier), posse: ordemPosse(a.m?.posse), wish: a.m ? (a.m.wish ? 0 : 1) : "",
     arquetipo: a.m?.arquetipo || "", ml: a.ml ? mlNum(a.ml) : "", dias: dias(a, hoje) ?? "", usos: usosDe ? usosDe(a) : "" }[k] ?? a[k] ?? "");
   const res = lista.filter(a => {
@@ -96,7 +98,7 @@ export function filtrar(lista, f = {}, { usosDe = null, hoje = hojeISO() } = {})
     const ps = a.m?.posse || "";   // também os valores do filtro do Mercado: "amostra" = qualquer amostra, "nao" = sem frasco
     if (f.posse === "amostra" ? !/amostra/i.test(ps) : f.posse === "nao" ? /frasco/i.test(ps) : f.posse === "sem" ? ps : f.posse && ps !== f.posse) return false;
     if (f.wish === "sim" ? !a.m?.wish : f.wish === "nao" && a.m?.wish) return false;
-    if (q && !norm(`${a.nome} ${a.casa} ${a.origem} ${a.impressao} ${a.obs} ${a.m?.arquetipo || ""}`).includes(q)) return false;
+    if (q && !normBusca(`${a.nome} ${a.casa} ${a.origem} ${a.impressao} ${a.obs} ${a.m?.arquetipo || ""}`).includes(q)) return false;
     return true;
   });
   // sem escolha: Status ↑ (empates pelo padrão: pendente mais antiga primeiro)
