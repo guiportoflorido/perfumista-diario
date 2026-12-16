@@ -11,7 +11,7 @@ export const FAIXAS_COD = ["MQ", "Q", "A", "F", "Fr", "MF"];
 const FAIXA_LIM = [[32, 38], [27, 32], [22, 27], [17, 22], [12, 17], [6, 12]];   // (lo, hi) °C, como spec/frascos_v9.py
 const EMOJI = ["🔴", "🟠", "🟡", "🔵", "🟣", "⚫"];
 const CAMADAS = { Grade: "grade", Custo: "custo", Brasil: "custo", Decant: "grade", Bia: "bia" };   // Bia: frasco dela — só Coleção, roda e mapa
-// Brasil (decisão dele, 09/dez/2026: BYNOMADS, Granado e Brasco): funciona como a camada custo — fora do playbook e do Dia/Noite
+// Brasil (decisão dele, 09/dez/2026: BYNOMADS, Granado e Brasco): funciona como a camada custo — fora do playbook e do Dia/Noite; e (16/dez/2026) fora das sugestões de academia/corrida: ele escolhe à mão
 
 const num = v => { const n = Number(String(v ?? "").trim().replace(",", ".")); return String(v ?? "").trim() === "" || !Number.isFinite(n) ? null : n; };
 const ehExtrait = conc => /extrait|parfum|absolu|intensivo/i.test(conc);
