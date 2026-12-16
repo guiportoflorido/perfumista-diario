@@ -18,7 +18,7 @@ import { definirCores, arqTag, arqIcone, corArq, humorDoSlot, humorSVG } from ".
 import { confete, ceuHTML, abrirRoleta, animarSpray, nomeDoDia, definirMateriais, ativarChacoalho, pedirMovimento, movimentoPedePermissao } from "./diversao.js";
 import { chave as mercadoChave, telaMercado, fichaEditavel, camposAlterados, baseComTiers, deLinhas, linhasParaCriar, cachePlanilha, baixarMercado, criarNaPlanilha, editarNaPlanilha, adicionarNaPlanilha, removerNaPlanilha, fotoNoCache } from "./mercado.js";
 import { contagens } from "./estatisticas.js";
-import { decantesDaColecao, topoAmostras, filtrosAmostras, corpoAmostras, filtrar as filtrarAmostras, fichaAmostra, deLinhas as amostrasDeLinhas, juntar, semRegistro, camposAmostra, camposAvaliacaoMexidos, cacheAmostras, baixarAmostras,
+import { decantesDaColecao, fichaAmostra, deLinhas as amostrasDeLinhas, juntar, semRegistro, camposAmostra, camposAvaliacaoMexidos, cacheAmostras, baixarAmostras,
   adicionarAmostra, editarAmostra, removerAmostra, novoId } from "./amostras.js";
 import { ler, gravar } from "./store.js";
 import { storiesDoMes, abrirWrapped, MESES } from "./wrapped.js";
@@ -29,12 +29,12 @@ import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, r
 import { cena, reagirNota } from "./movimento.js";
 import { telaDNA } from "./dna.js";
 const dna = { dias: 90, mala: 5 };
-export const APP_VERSAO = "5.81";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.82";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { dueloModo: ler("dueloModo", "agora"), rkFiltro: ler("rkFiltro", {}), cenario: null, motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
   filtro: ler("filtro", {}), pbFaixa: null, arquetipos: [], gaps: [], sub: carregarSub(), exp: ler("exp", "tudo"), sim: null, verGaps: false,
-  mercadoBase: null, mercadoErro: null, mf: ler("mf", {}), mfLimite: 60, mercadoBaixado: false, criandoMercado: false, salvandoMercado: false,
+  mercadoBase: null, mercadoErro: null, mf: (({ ver, ...r }) => r)(ler("mf", {})), mfLimite: 60, mercadoBaixado: false, criandoMercado: false, salvandoMercado: false,
   mdPer: ler("mdPer", "tudo"),   // mandala da aba Análises: tudo | M (Dia) | N (Noite)
   mdOc: ler("mdOc", ""),
   suArq: ler("suArq", []),
@@ -68,7 +68,7 @@ function abaDe(grupo, sub) {
 }
 /** Vai para uma aba (valor de S.aba) e lembra a sub-aba do grupo dela. */
 function irPara(aba) {
-  if (aba === "amostras") { aba = "mercado"; S.mf = { ...S.mf, ver: "amostras" }; gravar("mf", S.mf); }   // antiga sub-aba Amostras
+  if (aba === "amostras") aba = "mercado";   // antiga sub-aba Amostras: agora tudo fica na lista do Mercado
   S.aba = aba;
   const g = grupoDe(aba);
   if (SUBS[g] && aba !== "colecao") { S.sub = { ...S.sub, [g]: aba }; gravar("sub", S.sub); }
@@ -242,7 +242,7 @@ function render() {
   if (selo) selo.hidden = !(S.aba === "hoje" && S.avisosTiers?.divergentes?.length);
   const grupo = grupoDe(S.aba);
   const anterior = $("#abas [aria-current]");
-  const vista = S.aba === "colecao" ? S.sub.colecao : S.aba === "mercado" ? S.mf.ver : S.aba;
+  const vista = S.aba === "colecao" ? S.sub.colecao : S.aba;
   const mudouVista = vista !== S.vistaAnimada;
   const destaque = S.aba === "hoje" ? ".capa" : S.aba === "mercado" ? ".kpis" : null;
   const aguardando = destaque && !$(destaque, $("#tela"));
@@ -677,25 +677,31 @@ function telaMercadoAba() {
   garantirMercado();
   lerAmostras();
   const { lista, fonte } = listaMercado();
+  const ams = configurado() && cacheAmostras() ? listaAmostras() || [] : null;
+  let porPerfume = null;
+  if (ams) {
+    porPerfume = new Map();
+    for (const a of ams) {
+      if (!a.m) continue;
+      const k = mercadoChave(a.m.casa, a.m.nome);
+      if (!porPerfume.has(k)) porPerfume.set(k, []);
+      porPerfume.get(k).push(a);
+    }
+  }
   return `<h2>Mercado</h2>
+  ${S.amErro && configurado() ? `<p class="nota erro-txt">Não consegui ler a aba Amostras (${esc(S.amErro)})${cacheAmostras() ? ": mostrando a última cópia." : "."}</p>` : ""}
   ${S.mercadoErro && !lista ? `<div class="bloco"><p class="erro-txt">Não consegui carregar a base: ${esc(S.mercadoErro)}</p></div>`
-    : telaMercado({ lista, fonte, arquetipos: S.arquetipos, filtro: S.mf, limite: S.mfLimite, amostras: amostrasEmMaos(),
+    : telaMercado({ lista, fonte, arquetipos: S.arquetipos, filtro: S.mf, limite: S.mfLimite, amostras: porPerfume,
       podeCriar: configurado() && cachePlanilha()?.existe === false, criando: S.criandoMercado,
-      vistaAmostras: S.mf.ver === "amostras" ? vistaAmostras(lista || []) : null, nAmostras: nAmostrasEmMaos() })}`;
+      foraMercado: ams ? ams.filter(a => !a.m) : [], sem: ams && lista ? semRegistro(ams, lista) : [],
+      nAmostras: nAmostrasEmMaos(), podeAmostra: configurado() })}`;
 }
 
-/** Amostras dentro do Mercado: busca, casa, arquétipo, tier, posse e wishlist vêm do filtro do Mercado (S.mf);
- *  status, dono, tipo e ordem são só das amostras (S.am). */
-function vistaAmostras(merc) {
-  const lista = listaAmostras(), base = { lista, configurado: configurado(), existe: Boolean(cacheAmostras()?.existe), erro: S.amErro };
-  const topo = topoAmostras(base);
-  if (!base.configurado || !lista) return { topo };
-  const { q, casa, arq, tier, posse } = S.mf, wish = S.mf.wish === "1" ? "sim" : S.mf.wish;
-  const filtro = { ...S.am, q, casa, arq, tier, posse, wish }, usosDe = contadorUsos();
-  const res = filtrarAmostras(lista, filtro, { usosDe });
-  return { topo, ...filtrosAmostras(filtro), n: res.length, total: lista.length, filtrado: ["status", "dono", "tipo"].some(k => S.am[k]),
-    casas: lista.map(a => a.casa),
-    corpo: corpoAmostras({ res, lista, filtro, sem: semRegistro(lista, merc), usosDe, editavel: Boolean(cachePlanilha()?.existe), arquetipos: S.arquetipos }) };
+/** Amostras lançadas de um perfume do Mercado (para a ficha). null se a aba Amostras não foi lida. */
+function amostrasDoPerfume(p) {
+  if (!configurado() || !cacheAmostras()) return null;
+  const k = mercadoChave(p.casa, p.nome);
+  return (listaAmostras() || []).filter(a => a.m && mercadoChave(a.m.casa, a.m.nome) === k);
 }
 const nAmostrasEmMaos = () => { const c = cacheAmostras(); return c?.existe ? amostrasDeLinhas(c.linhas).filter(a => a.status !== "Esgotado").length : null; };
 
@@ -1242,7 +1248,7 @@ function abrirMercado(id, { confirmarRemover = false } = {}) {
   const p = novo ? {} : (listaMercado().lista || []).find(x => x.casa + "||" + x.nome === id);
   if (!p) return;
   S.mercadoAberto = novo ? null : p;
-  $("#folha").innerHTML = `<div class="veu" data-fechar><div class="folha" role="dialog" aria-modal="true" aria-labelledby="fichaT">${fichaEditavel(p, { arquetipos: S.arquetipos, editavel: Boolean(cachePlanilha()?.existe) && configurado(), novo, confirmarRemover })}</div></div>`;
+  $("#folha").innerHTML = `<div class="veu" data-fechar><div class="folha" role="dialog" aria-modal="true" aria-labelledby="fichaT">${fichaEditavel(p, { arquetipos: S.arquetipos, editavel: Boolean(cachePlanilha()?.existe) && configurado(), novo, confirmarRemover, amostras: novo ? null : amostrasDoPerfume(p) })}</div></div>`;
   (novo ? $("#me-casa") : $("#folha .folha button[data-fechar]"))?.focus();
 }
 
@@ -1475,8 +1481,7 @@ document.addEventListener("click", async e => {
   else if (acao === "nova-amostra") { S.confirmandoRemocao = false; abrirAmostra(null); }
   else if (acao === "remover-amostra") excluirAmostra();
   else if (acao === "mf-limpar") {
-    S.mf = { ords: S.mf.ords, ver: S.mf.ver }; S.mfLimite = 60; gravar("mf", S.mf);
-    if (S.mf.ver === "amostras") { S.am = { ords: S.am.ords }; gravar("am", S.am); }
+    S.mf = { ords: S.mf.ords }; S.mfLimite = 60; gravar("mf", S.mf);
     render();
   }
   else if (acao === "col-limpar") { S.filtro = { ords: S.filtro.ords }; S.multiAberto = null; gravar("filtro", S.filtro); render(); }
