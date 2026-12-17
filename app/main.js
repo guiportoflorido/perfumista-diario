@@ -27,7 +27,7 @@ import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, r
 import { cena, reagirNota } from "./movimento.js";
 import { telaDNA } from "./dna.js";
 const dna = { dias: 90, mala: 5 };
-export const APP_VERSAO = "5.85";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "5.86";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),

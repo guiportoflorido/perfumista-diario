@@ -7,9 +7,9 @@ import { fotoFicha, iconeFicha } from "./fotos.js";
 import { ler, gravar } from "./store.js";
 
 export const COLS = ["Casa", "Perfume", "Tier", "Posse", "Arquétipo", "Resumo", "Topo", "Coração", "Base", "Nariz", "Wishlist", "Atualizado em"];
-/** Frasco em casa agora (Gui ou Bia). “Frasco Antigo” = já teve e não tem mais: conta como sem frasco. */
+/** Frasco em casa agora (Gui ou Bia). “Frasco Antigo” (já teve) e “Decant” contam como sem frasco. */
 export const temFrasco = p => p === "Frasco Gui" || p === "Frasco Bia";
-export const POSSES_EDIT = ["", "Frasco Gui", "Frasco Bia", "Frasco Antigo", "Amostra", "Amostra Bia", "Avaliado", "a confirmar"];
+export const POSSES_EDIT = ["", "Frasco Gui", "Frasco Bia", "Frasco Antigo", "Decant", "Amostra", "Amostra Bia", "Avaliado", "a confirmar"];
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 // busca: o iPhone troca ' por ’ sozinho, então apóstrofos (retos e curvos) não contam na comparação
 const normBusca = s => norm(s).replace(/['’‘`´]/g, "");
@@ -105,7 +105,7 @@ export async function removerNaPlanilha(casa, perfume) {
 // ───────────────────────── filtros ─────────────────────────
 const ordemTier = t => (t && "SABCD".includes(t) ? "SABCD".indexOf(t) : 9);
 // valores antigos ("amostra" = qualquer amostra, "nao" = nenhum frasco) continuam valendo para filtros já salvos
-const POSSES_FILTRO = [["", "Todas"], ["Frasco Gui", "Na coleção (Frasco Gui)"], ["Frasco Bia", "Frasco Bia"], ["Frasco Antigo", "Frasco Antigo (já teve)"], ["Amostra", "Amostra"], ["Amostra Bia", "Amostra Bia"],
+const POSSES_FILTRO = [["", "Todas"], ["Frasco Gui", "Na coleção (Frasco Gui)"], ["Frasco Bia", "Frasco Bia"], ["Frasco Antigo", "Frasco Antigo (já teve)"], ["Decant", "Decant"], ["Amostra", "Amostra"], ["Amostra Bia", "Amostra Bia"],
   ["Avaliado", "Avaliado"], ["a confirmar", "a confirmar"], ["amostra", "Qualquer amostra"], ["nao", "Sem frasco"], ["sem", "Sem posse"]];
 export const FILTROS_MF = ["q", "tier", "posse", "arq", "wish", "casa", "am"];
 
@@ -143,7 +143,7 @@ export function filtrar(lista, f, { amostras = null } = {}) {
 // colunas da tabela (formato do TABELAO): chave do objeto, rótulo, ordenável
 export const COLUNAS = [["posse", "Posse"], ["amostra", "Amostra"], ["tier", "Tier"], ["wish", "Wishlist"], ["arquetipo", "Arquétipo"],
   ["resumo", "Resumo"], ["topo", "Topo"], ["coracao", "Coração"], ["base", "Base"]];
-const ordemPosse = p => ({ "Frasco Gui": 0, "Frasco Bia": 1, "Frasco Antigo": 2, "Amostra": 3, "Amostra Bia": 4, "Avaliado": 5 }[p] ?? (p ? 6 : 7));
+const ordemPosse = p => ({ "Frasco Gui": 0, "Frasco Bia": 1, "Frasco Antigo": 2, "Decant": 3, "Amostra": 4, "Amostra Bia": 5, "Avaliado": 6 }[p] ?? (p ? 7 : 8));
 function comparador(ords, amostras = null) {
   const valor = (k, p) => ({ tier: p.tier ? ordemTier(p.tier) : "", posse: p.posse ? ordemPosse(p.posse) : "", wish: p.wish ? 0 : 1,
     amostra: ordemAm(amostras?.get(chave(p.casa, p.nome))) }[k] ?? p[k]);
@@ -200,7 +200,7 @@ export function telaMercado({ lista, fonte, arquetipos, filtro, limite, podeCria
   ${foraMercado.length ? `<details class="bloco"><summary>Amostras sem linha no Mercado · ${foraMercado.length}</summary>
     <p class="nota">Casa ou nome diferente da aba Mercado. Toque para abrir e corrigir, ou para adicionar o perfume ao Mercado.</p>
     ${listaBotoes(foraMercado, "data-amostra", a => a.id)}</details>` : ""}
-  ${sem.length ? `<details class="bloco"><summary>Posse “Amostra” sem lançamento na aba Amostras · ${sem.length}</summary>
+  ${sem.length ? `<details class="bloco"><summary>Posse “Amostra” ou “Decant” sem lançamento na aba Amostras · ${sem.length}</summary>
     <p class="nota">Toque para lançar a entrada (o volume fica por sua conta: não invento).</p>
     ${listaBotoes(sem, "data-am-nova", p => p.casa + "||" + p.nome)}</details>` : ""}
   <details class="bloco"><summary>Mercado × coleção por arquétipo</summary>

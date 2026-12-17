@@ -55,16 +55,16 @@ export function resumo(lista) {
 
 export const diasDesde = (iso, hoje = hojeISO()) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? dayNum(hoje) - dayNum(iso) : null);
 
-/** Perfumes com posse "Amostra" (Tiers/Mercado) sem nenhuma linha na aba Amostras: candidatos a lançar. */
+/** Perfumes com posse "Amostra" ou "Decant" (Tiers/Mercado) sem nenhuma linha na aba Amostras: candidatos a lançar. */
 export function semRegistro(amostras, mercado) {
   const tem = new Set(amostras.map(a => chave(a.casa, a.nome)));
-  return (mercado || []).filter(p => p.posse === "Amostra" && !tem.has(chave(p.casa, p.nome)))
+  return (mercado || []).filter(p => (p.posse === "Amostra" || p.posse === "Decant") && !tem.has(chave(p.casa, p.nome)))
     .sort((a, b) => a.casa.localeCompare(b.casa, "pt") || a.nome.localeCompare(b.nome, "pt"));
 }
 
 const ORD_STATUS = { "Em teste": 0, Pendente: 1, Realizado: 2, Esgotado: 3 };
 const ordemTier = t => (t && "SABCD".includes(t) ? "SABCD".indexOf(t) : "");
-const ordemPosse = p => ({ "Frasco Gui": 0, "Frasco Bia": 1, "Frasco Antigo": 2, "Amostra": 3, "Amostra Bia": 4, "Avaliado": 5 }[p] ?? (p ? 6 : ""));
+const ordemPosse = p => ({ "Frasco Gui": 0, "Frasco Bia": 1, "Frasco Antigo": 2, "Decant": 3, "Amostra": 4, "Amostra Bia": 5, "Avaliado": 6 }[p] ?? (p ? 7 : ""));
 /** Dias da amostra: pendente = esperando teste desde a entrada; em mãos = desde a entrada; esgotada = entrada → saída. */
 export function dias(a, hoje = hojeISO()) {
   if (a.status === "Esgotado" && a.entrada && a.saida) return diasDesde(a.entrada, a.saida);
@@ -180,7 +180,7 @@ export function filtrosAmostras(filtro) {
 export function corpoAmostras({ res, lista, filtro, sem, usosDe, hoje = hojeISO(), editavel = false, arquetipos = [] }) {
   return `${res.length ? tabela(res, filtro, { usosDe, hoje, editavel, arquetipos })
     : `<div class="bloco"><p class="vazio">${lista.length ? "Nada com esses filtros." : "Nenhuma amostra lançada ainda. Toque em “+ Entrada”."}</p></div>`}
-  ${sem.length ? `<details class="bloco"><summary>Posse “Amostra” na aba Tiers sem lançamento aqui · ${sem.length}</summary>
+  ${sem.length ? `<details class="bloco"><summary>Posse “Amostra” ou “Decant” na aba Tiers sem lançamento aqui · ${sem.length}</summary>
     <p class="nota">Toque para lançar a entrada (o volume fica por sua conta: não invento).</p>
     <div class="lista">${sem.map(p => `<button class="card compacto merc" data-am-nova="${esc(p.casa + "||" + p.nome)}"><span class="pos">${p.tier ? tierHTML(p.tier) : "+"}</span>
       <div style="min-width:0"><b>${esc(p.nome)}</b><div class="casa">${esc(p.casa)}${p.arquetipo ? ` · ${esc(p.arquetipo)}` : ""}</div></div><span></span></button>`).join("")}</div>
