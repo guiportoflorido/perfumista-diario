@@ -5,7 +5,7 @@ import { esc, tierHTML, ordsDe, compararMulti, cmpValor, cabOrd, painelOrd } fro
 import { arqTag, arqIcone } from "./icones.js";
 import { chamar } from "./api.js";
 import { ler, gravar } from "./store.js";
-import { chave, POSSES_EDIT, celTier, celPosse, celArq, celWish, posseRot } from "./mercado.js";
+import { chave, POSSES_EDIT, temFrasco, celTier, celPosse, celArq, celWish, posseRot } from "./mercado.js";
 import { fotoFicha, iconeFicha } from "./fotos.js";
 
 export const COLS = ["ID", "Casa", "Perfume", "Tipo", "Volume (ml)", "Origem", "Status", "Entrada", "Saída", "Motivo saída", "Impressão", "Obs", "Atualizado em", "Dono"];
@@ -64,7 +64,7 @@ export function semRegistro(amostras, mercado) {
 
 const ORD_STATUS = { "Em teste": 0, Pendente: 1, Realizado: 2, Esgotado: 3 };
 const ordemTier = t => (t && "SABCD".includes(t) ? "SABCD".indexOf(t) : "");
-const ordemPosse = p => ({ "Frasco Gui": 0, "Frasco Bia": 1, "Amostra": 2, "Amostra Bia": 3, "Avaliado": 4 }[p] ?? (p ? 5 : ""));
+const ordemPosse = p => ({ "Frasco Gui": 0, "Frasco Bia": 1, "Frasco Antigo": 2, "Amostra": 3, "Amostra Bia": 4, "Avaliado": 5 }[p] ?? (p ? 6 : ""));
 /** Dias da amostra: pendente = esperando teste desde a entrada; em mãos = desde a entrada; esgotada = entrada → saída. */
 export function dias(a, hoje = hojeISO()) {
   if (a.status === "Esgotado" && a.entrada && a.saida) return diasDesde(a.entrada, a.saida);
@@ -96,7 +96,7 @@ export function filtrar(lista, f = {}, { usosDe = null, hoje = hojeISO() } = {})
     if (f.arq === "sem" ? a.m?.arquetipo : f.arq && a.m?.arquetipo !== f.arq) return false;
     if (f.tier === "sem" ? a.m?.tier : f.tier && a.m?.tier !== f.tier) return false;
     const ps = a.m?.posse || "";   // também os valores do filtro do Mercado: "amostra" = qualquer amostra, "nao" = sem frasco
-    if (f.posse === "amostra" ? !/amostra/i.test(ps) : f.posse === "nao" ? /frasco/i.test(ps) : f.posse === "sem" ? ps : f.posse && ps !== f.posse) return false;
+    if (f.posse === "amostra" ? !/amostra/i.test(ps) : f.posse === "nao" ? temFrasco(ps) : f.posse === "sem" ? ps : f.posse && ps !== f.posse) return false;
     if (f.wish === "sim" ? !a.m?.wish : f.wish === "nao" && a.m?.wish) return false;
     if (q && !normBusca(`${a.nome} ${a.casa} ${a.origem} ${a.impressao} ${a.obs} ${a.m?.arquetipo || ""}`).includes(q)) return false;
     return true;

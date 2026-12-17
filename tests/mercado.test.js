@@ -138,3 +138,15 @@ test("busca do Mercado ignora apóstrofo curvo do iPhone (Bois d’Hiver)", () =
   for (const q of ["bois d’hiver", "Bois d'Hiver", "bois dhiver", "BOIS D‘HIVER"])
     assert.deepEqual(filtrar(lista, { q }).map(p => p.nome), ["Bois d'Hiver"], q);
 });
+
+test("posse “Frasco Antigo”: editável, filtrável e conta como sem frasco", async () => {
+  const { POSSES_EDIT, celPosse } = await import("../app/mercado.js");
+  assert.ok(POSSES_EDIT.includes("Frasco Antigo"));
+  const lista = [{ casa: "C", nome: "Antigo", posse: "Frasco Antigo" }, { casa: "C", nome: "Meu", posse: "Frasco Gui" },
+    { casa: "C", nome: "Dela", posse: "Frasco Bia" }, { casa: "C", nome: "Nada", posse: "" }];
+  const nomes = f => filtrar(lista, f).map(p => p.nome);
+  assert.deepEqual(nomes({ posse: "Frasco Antigo" }), ["Antigo"]);
+  assert.deepEqual(nomes({ posse: "nao" }).sort(), ["Antigo", "Nada"]);
+  assert.match(celPosse(lista[0], "x"), /<option value="Frasco Antigo" selected>/);
+  assert.match(telaMercado({ lista, fonte: "planilha", arquetipos: [], filtro: {}, limite: 60 }), /Frasco Antigo \(já teve\)/);
+});
