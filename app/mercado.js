@@ -7,7 +7,9 @@ import { fotoFicha, iconeFicha } from "./fotos.js";
 import { ler, gravar } from "./store.js";
 
 export const COLS = ["Casa", "Perfume", "Tier", "Posse", "Arquétipo", "Resumo", "Topo", "Coração", "Base", "Nariz", "Wishlist", "Atualizado em"];
-export const POSSES_EDIT = ["", "Frasco Gui", "Frasco Bia", "Amostra", "Amostra Bia", "Avaliado", "a confirmar"];
+/** Frasco em casa agora (Gui ou Bia). “Frasco Antigo” = já teve e não tem mais: conta como sem frasco. */
+export const temFrasco = p => p === "Frasco Gui" || p === "Frasco Bia";
+export const POSSES_EDIT = ["", "Frasco Gui", "Frasco Bia", "Frasco Antigo", "Amostra", "Amostra Bia", "Avaliado", "a confirmar"];
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 // busca: o iPhone troca ' por ’ sozinho, então apóstrofos (retos e curvos) não contam na comparação
 const normBusca = s => norm(s).replace(/['’‘`´]/g, "");
@@ -103,7 +105,7 @@ export async function removerNaPlanilha(casa, perfume) {
 // ───────────────────────── filtros ─────────────────────────
 const ordemTier = t => (t && "SABCD".includes(t) ? "SABCD".indexOf(t) : 9);
 // valores antigos ("amostra" = qualquer amostra, "nao" = nenhum frasco) continuam valendo para filtros já salvos
-const POSSES_FILTRO = [["", "Todas"], ["Frasco Gui", "Na coleção (Frasco Gui)"], ["Frasco Bia", "Frasco Bia"], ["Amostra", "Amostra"], ["Amostra Bia", "Amostra Bia"],
+const POSSES_FILTRO = [["", "Todas"], ["Frasco Gui", "Na coleção (Frasco Gui)"], ["Frasco Bia", "Frasco Bia"], ["Frasco Antigo", "Frasco Antigo (já teve)"], ["Amostra", "Amostra"], ["Amostra Bia", "Amostra Bia"],
   ["Avaliado", "Avaliado"], ["a confirmar", "a confirmar"], ["amostra", "Qualquer amostra"], ["nao", "Sem frasco"], ["sem", "Sem posse"]];
 export const FILTROS_MF = ["q", "tier", "posse", "arq", "wish", "casa", "am"];
 
@@ -126,7 +128,7 @@ export function filtrar(lista, f, { amostras = null } = {}) {
   const q = normBusca(f.q);
   return lista.filter(p => {
     if (f.tier === "sem" ? p.tier : f.tier && p.tier !== f.tier) return false;
-    if (f.posse === "amostra" ? !/amostra/i.test(p.posse) : f.posse === "nao" ? /frasco/i.test(p.posse) : f.posse === "sem" ? p.posse : f.posse && p.posse !== f.posse) return false;
+    if (f.posse === "amostra" ? !/amostra/i.test(p.posse) : f.posse === "nao" ? temFrasco(p.posse) : f.posse === "sem" ? p.posse : f.posse && p.posse !== f.posse) return false;
     if (f.arq === "sem" ? p.arquetipo : f.arq && p.arquetipo !== f.arq) return false;
     if (f.casa && p.casa !== f.casa) return false;
     if (f.am && !passaAm(f.am, amostras?.get(chave(p.casa, p.nome)))) return false;
@@ -141,7 +143,7 @@ export function filtrar(lista, f, { amostras = null } = {}) {
 // colunas da tabela (formato do TABELAO): chave do objeto, rótulo, ordenável
 export const COLUNAS = [["posse", "Posse"], ["amostra", "Amostra"], ["tier", "Tier"], ["wish", "Wishlist"], ["arquetipo", "Arquétipo"],
   ["resumo", "Resumo"], ["topo", "Topo"], ["coracao", "Coração"], ["base", "Base"]];
-const ordemPosse = p => ({ "Frasco Gui": 0, "Frasco Bia": 1, "Amostra": 2, "Amostra Bia": 3, "Avaliado": 4 }[p] ?? (p ? 5 : 6));
+const ordemPosse = p => ({ "Frasco Gui": 0, "Frasco Bia": 1, "Frasco Antigo": 2, "Amostra": 3, "Amostra Bia": 4, "Avaliado": 5 }[p] ?? (p ? 6 : 7));
 function comparador(ords, amostras = null) {
   const valor = (k, p) => ({ tier: p.tier ? ordemTier(p.tier) : "", posse: p.posse ? ordemPosse(p.posse) : "", wish: p.wish ? 0 : 1,
     amostra: ordemAm(amostras?.get(chave(p.casa, p.nome))) }[k] ?? p[k]);
