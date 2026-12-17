@@ -150,3 +150,13 @@ test("posse “Frasco Antigo”: editável, filtrável e conta como sem frasco",
   assert.match(celPosse(lista[0], "x"), /<option value="Frasco Antigo" selected>/);
   assert.match(telaMercado({ lista, fonte: "planilha", arquetipos: [], filtro: {}, limite: 60 }), /Frasco Antigo \(já teve\)/);
 });
+
+test("posse “Decant”: editável, filtrável, sem frasco e cobrada se faltar lançamento", async () => {
+  const { POSSES_EDIT } = await import("../app/mercado.js");
+  const { semRegistro } = await import("../app/amostras.js");
+  assert.ok(POSSES_EDIT.includes("Decant"));
+  const lista = [{ casa: "C", nome: "Dec", posse: "Decant" }, { casa: "C", nome: "Meu", posse: "Frasco Gui" }];
+  assert.deepEqual(filtrar(lista, { posse: "Decant" }).map(p => p.nome), ["Dec"]);
+  assert.deepEqual(filtrar(lista, { posse: "nao" }).map(p => p.nome), ["Dec"]);
+  assert.deepEqual(semRegistro([], lista).map(p => p.nome), ["Dec"]);
+});

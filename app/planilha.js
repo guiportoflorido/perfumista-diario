@@ -26,9 +26,9 @@ export function lerDiario(rows) {
 export function aplicarTiers(frascos, tiers, { decantes = null } = {}) {
   const avisos = { divergentes: [], sem_posse: [], sem_linha: [] };
   // decant de 10 ml (f.decant): fica ativo enquanto houver decant de 10+ ml em mãos na aba Amostras (`decantes` = Set de
-  // nomes normalizados); sem a aba lida ainda, vale a posse da aba Tiers (Frasco Gui ou Amostra).
+  // nomes normalizados); sem a aba lida ainda, vale a posse da aba Tiers (Frasco Gui, Decant ou Amostra).
   const nrm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  const decAtivo = (f, t) => (decantes ? decantes.has(nrm(f.nome)) : !t || ["Frasco Gui", "Amostra"].includes(t.posse));
+  const decAtivo = (f, t) => (decantes ? decantes.has(nrm(f.nome)) : !t || ["Frasco Gui", "Decant", "Amostra"].includes(t.posse));
   if (!tiers.length) return { frascos: decantes ? frascos.filter(f => !f.decant || decAtivo(f, null)) : frascos, avisos, aplicado: false };
   const porNome = new Map();
   for (const t of tiers) { if (t.nomeDiario) porNome.set(t.nomeDiario, t); }
