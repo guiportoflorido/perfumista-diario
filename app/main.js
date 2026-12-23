@@ -27,7 +27,10 @@ import { fotoFicha, iconeFicha, fotoMini, fotoIcone, reduzirImagem, subirFoto, r
 import { cena, reagirNota } from "./movimento.js";
 import { telaDNA } from "./dna.js";
 const dna = { dias: 90, mala: 5 };
-export const APP_VERSAO = "5.86";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+import { aprender, personalizar, observar, painel, semana } from "./inteligencia.js";
+import { universo, montarUniverso } from "./universo.js";
+import { simular } from "./afinidade.js";
+export const APP_VERSAO = "6.0";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -45,7 +48,7 @@ const ajSpray = () => ler("sprays_ajuste", { ativo: false, geral: 0, por: {} });
 // ───────────────────────── 6 abas na barra (Análises é aba própria); S.aba continua com os valores de sempre ─────────────────────────
 // Grupos com sub-abas: Coleção (Roda · Lista · Playbook) · Mercado (Mercado · Amostras) · Mais (Histórico · Ajustes).
 // S.sub guarda a última sub-aba de cada grupo (reabre nela). Coleção absorve o antigo colModo (roda/lista).
-const SUBS = { colecao: [["roda", "Roda"], ["lista", "Lista"], ["mapa", "Mapa"], ["playbook", "Playbook"]],
+const SUBS = { colecao: [["roda", "Roda"], ["universo", "Universo 3D"], ["lista", "Lista"], ["mapa", "Mapa"], ["playbook", "Playbook"]],
   mais: [["historico", "Histórico"], ["ajustes", "Ajustes"]] };
 function carregarSub() {
   const s = ler("sub", null);
@@ -178,7 +181,14 @@ function recalcular() {
   const manha = h.filter(r => r.data === data && slotBase(r.slot) === "M").at(-1);   // depois de troca ou 2ª aplicação, vale a última
   const diario = usoPorDia(h).slice(-150).reverse();   // rotação: Dia e Noite, inclusive 2ª aplicação (Esportes não entra)
   S.entrada = dia.textoManual ?? montarEntrada({ data, clima: S.clima, aj, dia, manha: manha?.perfume, diario });
-  try { S.resultado = rodar(S.entrada, S.frascosAtivos); S.erroMotor = null; }
+  S.memoria = aprender(h, S.frascosAtivos, data);
+  S.semana = null;
+  S.slide = 0;
+  try {
+    S.resultado = rodar(S.entrada, S.frascosAtivos);
+    personalizar(S.resultado, ler("adaptarDNA", true) ? S.memoria : []);
+    S.erroMotor = null;
+  }
   catch (e) { S.resultado = null; S.erroMotor = e.message; }
   render();
 }
@@ -262,10 +272,13 @@ function render() {
   };
   try {
     let html = ({ hoje: telaHoje, registrar: telaRegistrar, ajustes: telaAjustes,
-      colecao: () => telaColecaoTudo(ctx), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), dna: () => telaDNA(ctx, dna), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq, muArq: S.muArq }) }[S.aba])();
+      colecao: () => telaColecaoTudo(ctx), mercado: telaMercadoAba, playbook: () => telaPlaybook({ ...ctx, iconeNome, fonte: fontePlaybookHTML() }), historico: () => telaHistorico(ctx), dna: () => telaDNA({ ...ctx, inteligencia: painel(ctx.hist, S.memoria || []) }, dna), analises: () => telaAnalises({ ...ctx, iconeNome, usoVer: S.usoVer, usoNomes: S.usoNomes, suArq: S.suArq, muArq: S.muArq }) }[S.aba])();
     // telas agrupadas: segmentos (sub-abas) logo abaixo do 1º h2; o h2 continua com o nome da sub-aba
     if (SUBS[grupo]) html = html.replace("</h2>", `</h2>${segmentosGrupo(grupo)}`);
+    S.desmontar?.();
+    S.desmontar = null;
     $("#tela").innerHTML = html;
+    if ($(".cosmos")) S.desmontar = montarUniverso($(".cosmos"), S.galaxia);
   } catch (e) { $("#tela").innerHTML = erroHTML(e, S.aba); console.error(e); }
   if (trocouAba) { const t = $("#tela"); t.classList.remove("entra"); void t.offsetWidth; t.classList.add("entra"); }
   else if (antes) {
@@ -312,7 +325,13 @@ function blocoAvisosTiers() {
 function capa(dia) {
   const cod = slotDaHora(dia), slot = slotHoraRes(dia);
   const uso = historico().filter(r => r.data === dia.data && slotBase(r.slot) === cod).at(-1);
-  const top = slot?.top[0];
+  const opcoes = slot?.top.slice(0,3) || [];
+  // Entre as duas alternativas, destaca como surpresa o arquétipo menos habitual.
+  const frequencia = t => S.memoria?.find(x=>x.nome===t.arquetipo && x.slot===cod)?.n || 0;
+  if (opcoes.length===3 && frequencia(opcoes[1])<frequencia(opcoes[2])) [opcoes[1],opcoes[2]]=[opcoes[2],opcoes[1]];
+  const indice = uso || !opcoes[S.slide] ? 0 : S.slide;
+  const top = opcoes[indice];
+  if (!uso && top) observar(dia.data,cod,slot,historico());
   const f = uso ? S.frascos.find(x => x.nome === uso.perfume) : top;
   const nome = uso?.perfume || f?.nome;
   if (!nome) return "";
@@ -320,7 +339,10 @@ function capa(dia) {
   const periodo = cod === "M" ? "dia" : "noite";
   const sprays = uso ? uso.sprays : ajustarSprays(top.r.f, top.sprays, ajSpray());
   const rotulo = uso ? "Registrado" : cod === "M" ? "Escolha do dia" : "Escolha da noite";
-  return `<section class="capa ${periodo}" aria-label="${rotulo}">
+  const clima = S.clima?.chuva?.v ? "chuvoso" : (new Date().getHours() >= 18 || new Date().getHours() < 6) ? "estrelado" : "solar";
+  const modos = ["Seguro", "A jogada", "Surpreenda-me"];
+  const sinal = S.memoria?.find(x=>x.slot===cod && x.nome===f?.arquetipo);
+  return `<section class="capa ${periodo} ${clima}" aria-label="${rotulo}">
     <div class="vitrine" aria-hidden="true">
       <svg viewBox="0 0 120 176" fill="none" stroke="currentColor" stroke-width="1.4">
         <rect x="36" y="12" width="48" height="23" rx="3" fill="currentColor"/>
@@ -332,13 +354,16 @@ function capa(dia) {
       </svg>${foto || ""}
     </div>
     <div class="edicao">${rotulo}</div>
+    ${!uso && opcoes.length>1 ? `<div class="modos">${opcoes.map((t,i)=>`<button data-slide="${i}" aria-pressed="${i===indice}">${modos[i]}</button>`).join("")}</div>` : ""}
     <h2>${esc(nome)}</h2>
     ${f ? `<div class="capa-casa">${esc(f.casa)} · ${esc(f.arquetipo)}</div>` : ""}
     <div class="dose">${sprays ? esc(String(sprays)) + " sprays" : ""}${uso ? (uso.pendente ? " · na fila" : "") : " · até " + vivoTxt(top)}</div>
     <div class="atalhos">
       ${uso ? '<button data-atalho="historico">Histórico</button>' :
       `<button data-usei="${esc(nome)}" data-slot="${cod}" data-sprays="${top.sprays}" data-ajustado="${sprays}">Usei este</button>`}
-      <button data-opcoes="${cod}">Ver opções ↓</button>
+      ${slot ? `<button data-opcoes="${cod}">Ver opções ↓</button>` : ""}
+    </div>
+    <div class="pista">${sinal ? `${esc(sinal.nome)} · ${sinal.n} usos ${cod==="M"?"de dia":"à noite"} nos últimos 180 dias${top?.ajuste && !uso ? ` · ajuste ${nf(top.ajuste*100)}%` : ""}` : f ? `Sem usos anteriores de ${esc(f.arquetipo)} neste período do dia nos últimos 180 dias.` : ""}
     </div>
   </section>`;
 }
@@ -402,6 +427,11 @@ function instalarBusca() {
 }
 instalarBusca();
 
+function saudacao() {
+  const hora = new Date().getHours();
+  return hora<6 || hora>=18 ? "Boa noite" : hora<12 ? "Bom dia" : "Boa tarde";
+}
+
 function telaHoje() {
   const dia = estadoDia(), c = S.clima;
   const t0 = new Date(dia.data + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
@@ -409,13 +439,14 @@ function telaHoje() {
   if (S.carregandoClima && !c) return `<h2 class="data-hoje">${esc(titulo)}</h2><p class="nota">Buscando a previsão para ${esc(ajustes().local)}…</p>`;
   const nome = nomeHoje(dia, c);
   return `
-  <h2 class="data-hoje">${esc(titulo)}</h2>
+  <h2 class="data-hoje">${saudacao()} · ${esc(titulo)}</h2>
   ${nome ? `<p class="nome-dia">${esc(nome)}</p>` : ""}
   ${capa(dia)}
   ${bannerWrapped()}
   ${blocoSync()}
   ${blocoClima(c, dia)}
   ${blocoContexto(dia)}
+  ${S.semana ??= semana(S.prev,ajustes(),dia.data,S.frascosAtivos,historico(),S.prevOffline)}
   ${S.erroMotor && (!c || (c.Tmin && c.Tmax)) ? `<div class="bloco"><p class="erro-txt">Não consegui rodar a recomendação: ${esc(S.erroMotor)}</p></div>` : ""}
   ${S.resultado ? (() => {
     const slots = S.resultado.slots;
@@ -542,6 +573,7 @@ function porqueHTML(t) {
   if (r.res_txt) L("Resíduo", `${esc(r.res_txt)}${r.residuo !== 1 ? ` · ×${n2(r.residuo)}` : ""}`);
   if (r.intent !== 1) L("Intenção", `×${n2(r.intent)}`);
   L("Vivo até", vivoTxt(t) + seloMedido(f));
+  if (t.ajuste) L("Scent Intelligence", `${nf(t.ajuste*100)}% sobre ${nf(t.scoreOriginal)}`);
   L("<b>Score</b>", `<b>${t.score.toFixed(0)}</b>`);
   return `<details class="pq"><summary>${esc(t.porque)}</summary><table class="pq-tab"><tbody>${linhas.join("")}</tbody></table></details>`;
 }
@@ -624,6 +656,13 @@ function fontePlaybookHTML() {
 
 function telaColecaoTudo(ctx) {
   lerAmostras();
+  if (S.sub.colecao === "universo") {
+    garantirMercado();
+    const u = universo(ctx, listaMercado().lista, S.candidato);
+    if (typeof u === "string") return "<h2>Coleção</h2>" + u;
+    S.galaxia = u;
+    return "<h2>Coleção</h2>" + u.html;
+  }
   ctx = { ...ctx, frascos: [...ctx.frascos, ...(S.frascosBia || [])] };   // Bia entra na Coleção (lista, roda e mapa)
   let corpo;
   if (S.sub.colecao === "lista") corpo = telaColecao(ctx);
@@ -703,7 +742,7 @@ const nAmostrasEmMaos = () => { const c = cacheAmostras(); return c?.existe ? am
 async function carregarMercado() {
   try { const j = await fetch("data/mercado.json").then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }); S.mercadoBase = j.perfumes; }
   catch (e) { S.mercadoErro = e.message; }
-  if (S.aba === "mercado") render();
+  if (S.aba === "mercado" || (S.aba === "colecao" && S.sub.colecao === "universo")) render();
 }
 
 // ───────────────────────── amostras ─────────────────────────
@@ -1172,6 +1211,10 @@ function abrirMercado(id, { confirmarRemover = false } = {}) {
   if (!p) return;
   S.mercadoAberto = novo ? null : p;
   $("#folha").innerHTML = `<div class="veu" data-fechar><div class="folha" role="dialog" aria-modal="true" aria-labelledby="fichaT">${fichaEditavel(p, { arquetipos: S.arquetipos, editavel: Boolean(cachePlanilha()?.existe) && configurado(), novo, confirmarRemover, amostras: novo ? null : amostrasDoPerfume(p) })}</div></div>`;
+  if (!novo && !confirmarRemover) {
+    const ficha = $("#folha .folha .linha-flex");
+    ficha.insertAdjacentHTML("afterend", '<button type="button" class="btn" data-simular>Simular compra</button>');
+  }
   (novo ? $("#me-casa") : $("#folha .folha button[data-fechar]"))?.focus();
 }
 
@@ -1252,12 +1295,55 @@ async function removerFoto(id) {
 // ───────────────────────── eventos ─────────────────────────
 function mudarDia(fn) { const d = estadoDia(); fn(d); salvarDia(d); recalcular(); }
 
+let gestoCapa;
+document.addEventListener("touchstart", e => {
+  gestoCapa = e.target.closest(".capa") && e.touches.length===1 ? e.touches[0] : null;
+}, {passive:true});
+document.addEventListener("touchend", e => {
+  if (!gestoCapa) return;
+  const dx=e.changedTouches[0].clientX-gestoCapa.clientX, dy=e.changedTouches[0].clientY-gestoCapa.clientY;
+  gestoCapa=null;
+  const opcoes=document.querySelectorAll("[data-slide]");
+  if (opcoes.length && Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5)
+    opcoes[(S.slide+(dx<0?1:-1)+opcoes.length)%opcoes.length]?.click();
+}, {passive:true});
+
 document.addEventListener("click", async e => {
   if (e.target.closest("label.ed, select[data-ed], select[data-am-status], select[data-am-dono]")) return;   // seletores na linha: não abrir a ficha
   if (e.target.closest("label")?.querySelector("input[data-foto]")) return;   // seletor de foto: o navegador abre a câmera/galeria
   if (S.multiAberto && !e.target.closest("details.multi")) { S.multiAberto = null; document.querySelectorAll("details.multi[open]").forEach(d => { d.open = false; }); }
   const b = e.target.closest("button, [data-fechar], [data-ficha], [data-merc], [data-amostra]");
   if (!b) return;
+  if (b.hasAttribute("data-aprender")) {
+    gravar("adaptarDNA", !ler("adaptarDNA", true)); recalcular(); return;
+  }
+  if (b.hasAttribute("data-slide")) {
+    S.slide = Number(b.dataset.slide);
+    $(".capa").outerHTML = capa(estadoDia());
+    $(".modos [aria-pressed=true]")?.focus({preventScroll:true});
+    return;
+  }
+  if (b.hasAttribute("data-simular")) {
+    const atual = $("#folha .bb");
+    if (atual) { atual.remove(); b.textContent="Simular compra"; return; }
+    b.insertAdjacentHTML("afterend", simular(S.mercadoAberto, {frascos:S.frascosAtivos, fichas:S.fichas, hoje:hojeISO(), hist:historico()}, listaMercado().lista));
+    b.textContent="Recolher simulação";
+    return;
+  }
+  if (b.hasAttribute("data-orbita")) {
+    const form = $("#formMercado");
+    if (configurado() && form && Object.keys(camposAlterados(S.mercadoAberto,lerFormMercado(form))).length) {
+      toast("Salve as alterações da ficha antes de abrir o Universo."); return;
+    }
+    S.candidato = S.mercadoAberto;
+    fecharFolha(); irPara("colecao"); S.sub.colecao="universo"; render(); window.scrollTo(0,0); return;
+  }
+  if (b.hasAttribute("data-voltar-bb")) {
+    const p = S.candidato;
+    S.candidato=null;
+    irPara("mercado"); render(); abrirMercado(p.casa+"||"+p.nome);
+    $("[data-simular]")?.click(); return;
+  }
   if (b.dataset.multiLimpar === "su-arq") { S.suArq = []; S.multiAberto = null; gravar("suArq", S.suArq); render(); return; }
   if (b.dataset.multiLimpar === "mu-arq") { S.muArq = []; S.multiAberto = null; gravar("muArq", S.muArq); render(); return; }
   if (b.dataset.multiLimpar) {   // "Limpar" dentro de um filtro de múltipla escolha (col-casa → campo casa)
@@ -1290,8 +1376,8 @@ document.addEventListener("click", async e => {
     }
     return;
   }
-  if (b.closest("#abas")) { const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); render(); window.scrollTo(0, 0); return; }
-  if (b.dataset.subGrupo) {   // trocar de sub-aba sem rolar para o topo
+  if (b.closest("#abas")) { S.candidato = null; const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); render(); window.scrollTo(0, 0); return; }
+  if (b.dataset.subGrupo) { S.candidato = null;   // trocar de sub-aba sem rolar para o topo
     const g = b.dataset.subGrupo; S.sub = { ...S.sub, [g]: b.dataset.sub }; gravar("sub", S.sub);
     S.aba = abaDe(g, b.dataset.sub); render(); return;
   }
