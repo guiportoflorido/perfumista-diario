@@ -933,3 +933,46 @@ body:has(#busca[open]) { overflow: hidden; }
 .am-selo.am-esg { background: transparent; color: var(--leve); text-decoration: line-through; }
 .am-selo:focus-visible { outline: 2px solid var(--acento); }
 .tabelao td.c-amostra { min-width: 120px; }
+
+/* Edição 6 · capa, laboratório e universo */
+.capa { container-type:inline-size; }
+.capa.estrelado { background: radial-gradient(ellipse at 84% 31%,#594a76,transparent 57%),linear-gradient(125deg,#101e33,#2b2340); }
+.capa.chuvoso { background:linear-gradient(128deg,#183039,#2c626b); }
+.capa::before { content:""; position:absolute; inset:0; z-index:-2; pointer-events:none; }
+.estrelado::before { background:radial-gradient(circle,#ffffff72 1px,transparent 1.4px) 0 0/59px 47px,radial-gradient(circle,#fff6 1px,transparent 1.3px) 0 0/89px 79px; }
+.chuvoso::before { background: repeating-linear-gradient(111deg,transparent 0 17px,#b0dcf210 17px 18px); }
+.capa .vitrine { top:60px; bottom:94px; }
+.capa .vitrine svg,.capa .capa-foto { filter:drop-shadow(0 9px 8px #061a1b66); }
+.modos { display:flex; gap:4px; margin:10px 0 20px; background:#071d263b; border-radius:18px; padding:3px; width:fit-content; max-width:100%; }
+.modos button,.cosmos button { cursor:pointer; color:inherit; font-weight:600; border:0; border-radius:18px; padding:8px 12px; font-size:13px; background:transparent; min-height:36px; }
+.modos button[aria-pressed=true] { background:#fff1ce; color:#17372d; }
+.pista { border-top:1px solid #ffffff36; margin-top:15px; padding-top:12px; color:#f8ebce; font-size:13px; }
+@container (max-width:350px) { .modos button { font-size:12px; padding:7px; } }
+@media(prefers-reduced-motion:no-preference) {
+ .capa h2,.capa .dose { animation:escolha .46s ease-out; }
+ .capa .vitrine svg,.capa .capa-foto { animation:frasco-flutua 3s ease-in-out 2; }
+ .capa .vitrine::before { animation:halo .8s ease-out; }
+}
+@keyframes escolha { from { opacity:0; transform:translateX(-12px); } }
+@keyframes frasco-flutua { 50% { transform:translateY(-5px) rotate(2deg); } }
+@keyframes halo { from { transform:scale(.6); opacity:.3; } }
+.semana > div { display:flex; gap:9px; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:8px; }
+.semana article { background:var(--sup2); flex:0 0 152px; display:flex; flex-direction:column; padding:14px; border:1px solid var(--linha); border-radius:16px; scroll-snap-align:start; }
+.semana small { margin-top:11px; color:var(--suave); }
+.bb,.intel,.semana { font-size:14px; overflow-wrap:anywhere; }
+.bb .edicao { color:var(--acento); }
+.bb p,.intel p { margin:0; }
+.bb-grade { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.bb-metrica { border-radius:14px; padding:10px; background:var(--sup2); font-size:12px; }
+.bb-metrica b { display:block; font:29px var(--serifa); margin:6px 0; }
+.cosmos { background:radial-gradient(ellipse at 50% 30%,#1c4152,#0b1c2b 60%); border-radius:23px; color:#f6f5ef; padding:18px; min-width:0; }
+.cosmo-campo { position:relative; }
+.cosmos canvas { display:block; width:100%; height:clamp(295px,82vw,480px); touch-action:none; cursor:grab; }
+.cosmo-controles { position:absolute; right:0; bottom:6px; }
+.cosmos button { background:#103548; border:1px solid #9abbcb66; margin:2px; min-width:39px; min-height:39px; }
+.cosmos select { width:100%; color:#102e3b; background:#f5ead4; font-size:16px; padding:10px; border-radius:14px; }
+.cosmos h2 { font:28px var(--serifa); color:#ffe2aa; margin-top:16px; }
+.astro { font-size:14px; overflow-wrap:anywhere; }
+.astro > div { margin:12px 0; }
+.cosmos summary,.cosmos details { color:#c6d9db; font-size:13px; margin-top:12px; }
+
