@@ -68,7 +68,7 @@ export function telaDNA(ctx, { dias, mala }) {
       `<details><summary>${esc(nome)} · ${pct(peso)}${n ? " → " + pct(uso) : ""}</summary>
       ${nota(fs.length + " na coleção" + (n ? " · " + (contagem.get(nome)?.length || 0) + " usos" : ""))}
       ${fs.map(f => perfume(f.nome)).join(" · ")}</details>`).join("")) : "";
-  if (!usos.length) return cab + estante + bloco("Sua primeira pista", nota("Sem usos neste período. Experimente uma janela maior ou registre o perfume de hoje.") +
+  if (!usos.length) return cab + (ctx.inteligencia || "") + estante + bloco("Sua primeira pista", nota("Sem usos neste período. Experimente uma janela maior ou registre o perfume de hoje.") +
     '<button class="btn" data-dna="registro">Registrar uso</button>');
   const total = usos.length;
   const efetiva = total ** 2 / porNome.reduce((s,[,rs]) => s + rs.length ** 2, 0);
@@ -111,5 +111,5 @@ export function telaDNA(ctx, { dias, mala }) {
     <small>${notas.length > 20 ? "20 últimas de " : ""}${notas.length} notas</small></div></div>`).join("") ||
     nota("Avalie o mesmo perfume em três usos para começar a comparar.")));
 
-  return cab + assinatura + viagem + estante + mudanca + ritual + notas;
+  return cab + assinatura + (ctx.inteligencia || "") + viagem + estante + mudanca + ritual + notas;
 }
