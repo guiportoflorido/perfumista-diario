@@ -8,7 +8,7 @@ const TZ = "America/Sao_Paulo";
 
 export async function buscarPrevisao(lat, lon) {
   const url = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
-    latitude: lat, longitude: lon, timezone: TZ, forecast_days: "2",
+    latitude: lat, longitude: lon, timezone: TZ, forecast_days: "8",
     hourly: "temperature_2m,dew_point_2m,precipitation,precipitation_probability",
   });
   try {
@@ -45,8 +45,9 @@ export function derivarClima({ prev, metar, override = {}, data, aplico, noite, 
   let t = horaNum(tiro); if (t <= a) t += 24;
   const fimDia = n ?? t;
   const horasHoje = prev ? prev.horas.filter(x => x.data === data) : [];
+  const amanha = new Date(Date.parse(data)+86400000).toISOString().slice(0,10);
   const horasJanela = prev ? prev.horas.filter(x => {
-    const rel = x.data === data ? x.h : x.data > data ? x.h + 24 : -99; return rel >= Math.floor(a) && rel < t;
+    const rel = x.data === data ? x.h : x.data === amanha ? x.h + 24 : -99; return rel >= Math.floor(a) && rel < t;
   }) : [];
   const porHora = hh => horasHoje.find(x => x.h === hh);
   const fonteP = "Open-Meteo";
