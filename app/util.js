@@ -3,22 +3,24 @@ import { FAIXAS } from "../engine/index.js";
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-export const ROT_OC = { Lazer: "Lazer", "T.Inf": "Trab. Informal", "T.For": "Trab. Formal", "N.Inf": "Noite Informal", "N.For": "Noite Formal", "Cozy D": "Cozy Dia", "Cozy N": "Cozy Noite", Esporte: "Esporte" };
+export const ROT_OC = { Lazer: "Lazer", "T.Inf": "Trab. Informal", "T.For": "Trab. Formal", "N.Inf": "Noite Informal", "N.For": "Noite Formal", "Cozy D": "Cozy Dia", "Cozy N": "Cozy Noite", Esporte: "Esporte", Praia: "Praia" };
 /** As 7 ocasiões do motor e do playbook (janelas, células, filtros). */
 export const OCAS_TODAS = ["Lazer", "T.Inf", "T.For", "N.Inf", "N.For", "Cozy D", "Cozy N"];
-/** Ocasiões que dá para registrar no diário: as 7 + Esporte (corrida/academia — camada custo; fica fora do playbook). */
-export const OCAS_REGISTRO = [...OCAS_TODAS, "Esporte"];
+/** Ocasiões que dá para registrar no diário: as 7 + Esporte (corrida/academia — camada custo) + Praia. As duas ficam fora do motor e do playbook. */
+export const OCAS_REGISTRO = [...OCAS_TODAS, "Esporte", "Praia"];
+/** Ocasião que o slot já traz preenchida no registro. */
+export const OCAS_DO_SLOT = { E: "Esporte", P: "Praia" };
 export const faixaHTML = idx => `<span class="pinta f${idx}" aria-hidden="true"></span>${FAIXAS[idx]}`;
 export const pinta = idx => `<span class="pinta f${idx}" aria-hidden="true"></span>`;
 export const nf = (x, d = 1) => (x == null || x === "" || Number.isNaN(Number(x)) ? "—" : Number(x).toLocaleString("pt-BR", { maximumFractionDigits: d }));
 export const virg = x => String(x).replace(".", ",");
 export const tierHTML = t => `<span class="tier ${esc(t)}" title="Tier ${esc(t)}">${esc(t)}</span>`;
-// Slots do Diário: M (Dia) · M2 (2ª aplicação do Dia) · E (Esportes) · N (Noite) · N2 (2ª aplicação da Noite)
-export const SLOTS = [["M", "☀︎ Dia (M)"], ["M2", "☀︎ Dia · 2ª aplicação (M2)"], ["E", "🏃 Esportes (E)"], ["N", "☾ Noite (N)"], ["N2", "☾ Noite · 2ª aplicação (N2)"]];
-export const ORDEM_SLOT = { M: 0, M2: 1, E: 2, N: 3, N2: 4 };   // ordem dentro do dia
+// Slots do Diário: M (Dia) · M2 (2ª aplicação do Dia) · P (Praia) · E (Esportes) · N (Noite) · N2 (2ª aplicação da Noite)
+export const SLOTS = [["M", "☀︎ Dia (M)"], ["M2", "☀︎ Dia · 2ª aplicação (M2)"], ["P", "🏖️ Praia (P)"], ["E", "🏃 Esportes (E)"], ["N", "☾ Noite (N)"], ["N2", "☾ Noite · 2ª aplicação (N2)"]];
+export const ORDEM_SLOT = { M: 0, M2: 1, P: 2, E: 3, N: 4, N2: 5 };   // ordem dentro do dia
 export const slotBase = s => (s === "M2" ? "M" : s === "N2" ? "N" : s);
-export const slotNome = s => ({ M: "Dia", M2: "Dia · 2ª aplicação", E: "Esportes", N: "Noite", N2: "Noite · 2ª aplicação" })[s] || "?";
-export const slotIcone = s => (s === "E" ? "🏃" : slotBase(s) === "N" ? "☾" : "☀︎");
+export const slotNome = s => ({ M: "Dia", M2: "Dia · 2ª aplicação", P: "Praia", E: "Esportes", N: "Noite", N2: "Noite · 2ª aplicação" })[s] || "?";
+export const slotIcone = s => (s === "E" ? "🏃" : s === "P" ? "🏖️" : slotBase(s) === "N" ? "☾" : "☀︎");
 export const opcoesSlot = sel => SLOTS.map(([v, r]) => `<option value="${v}" ${sel === v ? "selected" : ""}>${r}</option>`).join("");
 
 /** Markdown mínimo do playbook (tabelas, listas, negrito/itálico, parágrafos). Entrada é arquivo do projeto, escapada. */

@@ -13,7 +13,7 @@ import { deLinhasColecao, juntarFichas } from "./colecao.js";
 import { gerarPlaybook, comparar } from "./playbook.js";
 import { renomearFrascos, renomearFichas, renomearPlaybook } from "./nomes.js";
 import { telaMapa } from "./mapa.js";
-import { ROT_OC, OCAS_REGISTRO, ordsDe, tocarOrd, mudarOrds, slotNome, slotBase, slotIcone, opcoesSlot, slotExpandido, listaFiltro } from "./util.js";
+import { ROT_OC, OCAS_REGISTRO, OCAS_DO_SLOT, ordsDe, tocarOrd, mudarOrds, slotNome, slotBase, slotIcone, opcoesSlot, slotExpandido, listaFiltro } from "./util.js";
 import { definirCores, arqTag, arqIcone, corArq, humorDoSlot, humorSVG } from "./icones.js";
 import { ceuHTML, abrirRoleta, animarSpray, nomeDoDia, definirMateriais, ativarChacoalho, pedirMovimento, movimentoPedePermissao } from "./diversao.js";
 import { chave as mercadoChave, telaMercado, fichaEditavel, camposAlterados, baseComTiers, deLinhas, linhasParaCriar, cachePlanilha, baixarMercado, criarNaPlanilha, editarNaPlanilha, adicionarNaPlanilha, removerNaPlanilha, fotoNoCache } from "./mercado.js";
@@ -30,7 +30,7 @@ const dna = { dias: 90, mala: 5 };
 import { aprender, personalizar, observar, painel, semana } from "./inteligencia.js";
 import { universo, montarUniverso } from "./universo.js";
 import { simular } from "./afinidade.js";
-export const APP_VERSAO = "6.0";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "6.1";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -179,7 +179,7 @@ function recalcular() {
     noite: dia.soUm ? null : aj.noite, tiro: aj.tiro, metarHoras: aj.metar_horas, metarTol: aj.metar_tol });
   const h = historico().filter(r => r.data <= data);
   const manha = h.filter(r => r.data === data && slotBase(r.slot) === "M").at(-1);   // depois de troca ou 2ª aplicação, vale a última
-  const diario = usoPorDia(h).slice(-150).reverse();   // rotação: Dia e Noite, inclusive 2ª aplicação (Esportes não entra)
+  const diario = usoPorDia(h).slice(-150).reverse();   // rotação: Dia e Noite, inclusive 2ª aplicação, e Praia (Esportes não entra)
   S.entrada = dia.textoManual ?? montarEntrada({ data, clima: S.clima, aj, dia, manha: manha?.perfume, diario });
   S.memoria = aprender(h, S.frascosAtivos, data);
   S.semana = null;
@@ -903,7 +903,7 @@ function formRegistro(p = {}) {
       <label>Data<input type="date" id="rg-data" value="${esc(p.data || hoje)}" max="${hoje}" required></label>
       <label>Slot<select id="rg-slot">${opcoesSlot(slot)}</select></label>
       <label class="largo">Perfume<input id="rg-perfume" list="rg-nomes" value="${esc(p.perfume || "")}" placeholder="Nome no diário" required></label>
-      <label>Ocasião<select id="rg-ocasiao"><option value="">—</option>${OCAS_REGISTRO.map(o => `<option value="${o}" ${(p.ocasiao || (p.slot === "E" ? "Esporte" : "")) === o ? "selected" : ""}>${ROT_OC[o]}</option>`).join("")}</select></label>
+      <label>Ocasião<select id="rg-ocasiao"><option value="">—</option>${OCAS_REGISTRO.map(o => `<option value="${o}" ${(p.ocasiao || OCAS_DO_SLOT[p.slot] || "") === o ? "selected" : ""}>${ROT_OC[o]}</option>`).join("")}</select></label>
       <label>Sprays reais<input id="rg-sprays" inputmode="numeric" value="${esc(p.sprays ?? "")}" placeholder="${p.sugerido ? `sugerido ${p.sugerido}` : ""}"></label>
       <div class="campo largo"><span>NotaDia (fit do slot, 1–5)</span>${chipsNota("rg-nota")}</div>
       <div class="largo" id="rg-vivo-box" style="display:contents">${blocoVivo("rg", p.data || hoje, slot)}</div>
@@ -951,7 +951,7 @@ async function salvarRegistro() {
   if (planilha().tiers.length && !nomes.includes(perfume)) { toast(`“${perfume}” não está na aba Tiers. Use o nome exato da lista.`); return; }
   if (historico().some(r => r.data === data && r.slot === slot && r.perfume === perfume)) { toast("Esse registro já existe."); return; }
   const hoje = data === hojeISO(), c = S.clima;
-  const f = !c ? null : slot === "M" ? c.faixaDia : c.faixaNoite;
+  const f = !c ? null : slot === "M" || slot === "P" ? c.faixaDia : c.faixaNoite;
   const reg = { data, slot, perfume, ocasiao: $("#rg-ocasiao").value, sprays: $("#rg-sprays").value.trim(),
     notaDia: virg($("#rg-nota").value.trim()), obs: $("#rg-obs").value.trim(), vivo: $("#rg-vivo")?.value || "", sugerido: $("#rg-sugerido").value || (hoje ? sugeridoHoje(slot, perfume) : ""),
     temp: hoje && f ? virg(f.T) : "", td: hoje && c && (c.Td.tipo === "observado" || c.Td.tipo === "manual") && c.Td.v != null ? virg(c.Td.v) : "" };
@@ -1513,6 +1513,11 @@ document.addEventListener("change", e => {
   if (["rg-data", "rg-slot", "ed-data", "ed-slot"].includes(el.id)) {
     const px = el.id.slice(0, 2), box = document.getElementById(`${px}-vivo-box`);
     if (box) box.innerHTML = blocoVivo(px, $(`#${px}-data`).value, $(`#${px}-slot`).value, $(`#${px}-vivo`)?.value || "");
+  }
+  // slot Praia/Esporte já traz a ocasião; ao sair dele, limpa a que veio junto. Ocasião escolhida à mão não muda.
+  if (el.id === "rg-slot" || el.id === "ed-slot") {
+    const oc = $(`#${el.id.slice(0, 2)}-ocasiao`);
+    if (oc && (!oc.value || Object.values(OCAS_DO_SLOT).includes(oc.value))) oc.value = OCAS_DO_SLOT[el.value] || "";
   }
   if (el.dataset.ov) { const k = el.dataset.ov, v = el.value.trim().replace(",", "."); mudarDia(d => { if (v === "") delete d.override[k]; else d.override[k] = v.toLowerCase() === "nd" ? "nd" : v; }); return; }
   if (el.dataset.foto !== undefined && el.type === "file") { enviarFoto(el); return; }
