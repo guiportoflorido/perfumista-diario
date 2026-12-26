@@ -51,7 +51,7 @@ export function telaDNA(ctx, { dias, mala }) {
   const perfume = nome => ativos.has(nome) && ctx.fichas[nome]
     ? `<button class="dna-link" data-ficha="${esc(nome)}">${esc(nome)}</button>` : esc(nome);
   const cab = `<h2>DNA olfativo</h2>${controle("dias", [30,90,180,365], dias, "dias")}
-    ${nota(inicio.split("-").reverse().join("/") + " a " + ctx.hoje.split("-").reverse().join("/") + " · Dia e noite, incluindo reaplicações. Esporte fica fora.")}`;
+    ${nota(inicio.split("-").reverse().join("/") + " a " + ctx.hoje.split("-").reverse().join("/") + " · Dia, praia e noite, incluindo reaplicações. Esporte fica fora.")}`;
   const classificados = ctx.frascos.filter(f => f.arquetipo);
   const familias = grupos(classificados, f => f.arquetipo);
   const contagem = new Map(grupos(usos, r => ativos.get(r.perfume)?.arquetipo));

@@ -12,8 +12,8 @@ export const deAnalise = r => r.slot === "M" || r.slot === "N";
 export const daGrade = f => f.camada === "grade" && f.tier !== "D";
 
 /** É uso do frasco (para último uso, esquecidos, “sem uso”, contagens da Coleção): Dia e Noite, inclusive a 2ª aplicação
- *  (M2/N2). Esportes (E) fica fora — é da camada custo. As demais análises (NotaDia, slots, rotação) seguem só M/N. */
-export const ehUso = r => r.slot === "M" || r.slot === "N" || r.slot === "M2" || r.slot === "N2";
+ *  (M2/N2), e Praia (P). Esportes (E) fica fora — é da camada custo. As demais análises (NotaDia, slots, rotação) seguem só M/N. */
+export const ehUso = r => r.slot === "M" || r.slot === "N" || r.slot === "M2" || r.slot === "N2" || r.slot === "P";
 
 /** Usos para a rotação do motor: ehUso, com o mesmo perfume no mesmo dia contado uma vez só (a 2ª aplicação do mesmo
  *  frasco não vira “uso extra” nem conta duas vezes na adaptação ao arquétipo). Mantém a ordem do histórico. */
@@ -43,11 +43,11 @@ export function contagens(hist, frascos, hoje, { todos = false } = {}) {
   const nomes = new Set(grade.map(f => f.nome));
   hist = hist.filter(ehUso);   // 2ª aplicação também é uso (antes ficava fora e o frasco aparecia “sem uso”)
   const regs = hist.filter(r => nomes.has(r.perfume) && r.data <= hoje);
-  const por = new Map(grade.map(f => [f.nome, { f, n: 0, n30: 0, M: 0, N: 0, ultimo: null }]));
+  const por = new Map(grade.map(f => [f.nome, { f, n: 0, n30: 0, M: 0, N: 0, P: 0, ultimo: null }]));
   for (const r of regs) {
     const c = por.get(r.perfume);
     c.n++; if (diasEntre(hoje, r.data) < 30) c.n30++;
-    if (r.slot[0] === "M") c.M++; else c.N++;
+    c[r.slot[0]]++;
     if (!c.ultimo || r.data > c.ultimo) c.ultimo = r.data;
   }
   for (const c of por.values()) c.dias = c.ultimo ? diasEntre(hoje, c.ultimo) : null;
@@ -75,15 +75,15 @@ export function rankingSemUso(por) {
     || "SABCD".indexOf(a.f.tier) - "SABCD".indexOf(b.f.tier) || a.f.nome.localeCompare(b.f.nome, "pt"));
 }
 
-/** Períodos do ranking por faixa: Dia (M e M2), Noite (N e N2) e Esporte (E, camada custo). */
-export const PERIODOS_FAIXA = [["M", "☀︎ Dia"], ["N", "☾ Noite"], ["E", "🏃 Esporte"]];
+/** Períodos do ranking por faixa: Dia (M e M2), Noite (N e N2), Praia (P) e Esporte (E, camada custo). */
+export const PERIODOS_FAIXA = [["M", "☀︎ Dia"], ["N", "☾ Noite"], ["P", "🏖️ Praia"], ["E", "🏃 Esporte"]];
 
-/** Ranking de uso por célula faixa de temperatura (Temp do registro) × período (Dia / Noite / Esporte). Qualquer frasco
+/** Ranking de uso por célula faixa de temperatura (Temp do registro) × período (Dia / Noite / Praia / Esporte). Qualquer frasco
  *  registrado entra (Esporte é da camada custo). O mesmo perfume no mesmo dia e período conta uma vez (2ª aplicação do
  *  mesmo frasco não dobra). Registro sem Temp não entra na tabela (vai em semTemp).
- *  Devolve {n, semTemp, celulas: Map "faixaIdx|M|N|E" → [{nome, n}] do mais usado para o menos (empate: nome)}. */
+ *  Devolve {n, semTemp, celulas: Map "faixaIdx|M|N|P|E" → [{nome, n}] do mais usado para o menos (empate: nome)}. */
 export function rankingFaixaPeriodo(hist) {
-  const per = s => (s === "M" || s === "M2" ? "M" : s === "N" || s === "N2" ? "N" : s === "E" ? "E" : null);
+  const per = s => (s === "M" || s === "M2" ? "M" : s === "N" || s === "N2" ? "N" : s === "E" || s === "P" ? s : null);
   const vistos = new Set(), cont = new Map();
   let n = 0, semTemp = 0;
   for (const r of hist) {
@@ -109,10 +109,10 @@ export const BANDAS_USO = [[1, 1, "1"], [2, 2, "2"], [3, 4, "3–4"], [5, 7, "5�
 export const bandaUso = n => BANDAS_USO.findIndex(([a, b]) => n >= a && n <= b);
 
 /** Uso × temperatura: uma esfera por perfume e faixa de temperatura (Temp do registro) em que foi usado, com quantos usos.
- *  `ver` = "tudo" | "M" (Dia, com M2) | "N" (Noite, com N2) | "E" (Esporte). Mesmo perfume no mesmo dia e período conta
+ *  `ver` = "tudo" | "M" (Dia, com M2) | "N" (Noite, com N2) | "P" (Praia) | "E" (Esporte). Mesmo perfume no mesmo dia e período conta
  *  uma vez. Devolve {esferas: [{nome, fi, n, banda}], usados: Set (inclui uso sem Temp), semTemp: registros sem Temp}. */
 export function usoPorFaixa(hist, ver = "tudo") {
-  const per = s => (s === "M" || s === "M2" ? "M" : s === "N" || s === "N2" ? "N" : s === "E" ? "E" : null);
+  const per = s => (s === "M" || s === "M2" ? "M" : s === "N" || s === "N2" ? "N" : s === "E" || s === "P" ? s : null);
   const vistos = new Set(), cont = new Map(), usados = new Set();
   let semTemp = 0;
   for (const r of hist) {
@@ -178,7 +178,7 @@ export function notaPorFrascoFaixa(hist, frascos) {
     faixas: new Map([...a.faixas].sort((x, y) => x[0] - y[0]).map(([i, fx]) => [i, { n: fx.n, media: fx.soma / fx.n }])) }]));
 }
 
-const OC_DO_ROTULO = Object.fromEntries(Object.entries(ROT_OC).filter(([k]) => OCASIOES.includes(k)).map(([k, v]) => [v, k]));   // Esporte fica fora (não é ocasião do motor)
+const OC_DO_ROTULO = Object.fromEntries(Object.entries(ROT_OC).filter(([k]) => OCASIOES.includes(k)).map(([k, v]) => [v, k]));   // Esporte e Praia ficam fora (não são ocasiões do motor)
 /** Ocasião do registro no código do engine (T.Inf, Cozy N…); aceita o rótulo de tela (“Trab. Informal”). */
 export const ocasiaoCod = v => { const s = String(v ?? "").trim(); return OCASIOES.includes(s) ? s : OC_DO_ROTULO[s] || null; };
 
@@ -326,9 +326,9 @@ export function usoPorTier(por) {
   }).filter(x => x.frascos);
 }
 
-/** Dia da semana × slot: [{dia: 0..6 (seg..dom), M, N}] */
+/** Dia da semana × slot: [{dia: 0..6 (seg..dom), M, N, P}] */
 export function porDiaSemana(hist) {
-  const out = Array.from({ length: 7 }, (_, d) => ({ dia: d, M: 0, N: 0 }));
+  const out = Array.from({ length: 7 }, (_, d) => ({ dia: d, M: 0, N: 0, P: 0 }));
   for (const r of hist) { if (!ehUso(r)) continue; const d = (new Date(r.data + "T12:00:00Z").getUTCDay() + 6) % 7; out[d][r.slot[0]]++; }
   return out;
 }

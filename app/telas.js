@@ -75,7 +75,7 @@ export function telaColecao({ frascos, hist, hoje, janelas, filtro, fichas, arqT
       <td class="cc-td">${esc(TD_ROT[f.td] || f.td)}</td>
       <td class="cc-num">${f.peso}</td><td class="cc-num">${f.doc}</td>
       <td class="cc-num">${f.janelas ?? "—"}</td>
-      <td class="cc-num">${k.n}${k.n ? ` <span class="nota">☀︎${k.M} ☾${k.N}</span>` : ""}</td>
+      <td class="cc-num">${k.n}${k.n ? ` <span class="nota">☀︎${k.M} ☾${k.N}${k.P ? ` 🏖️${k.P}` : ""}</span>` : ""}</td>
       <td class="cc-ult">${quando(k.dias)}</td>
     </tr>`).join("")}</tbody></table></div>
   <p class="nota">Toque no cabeçalho para ordenar (vira o 1º critério; os anteriores viram 2º e 3º) e na linha para abrir a ficha. Peso 1–5 · Doçura 0–3 · Td = como reage à umidade</p>`
@@ -175,7 +175,7 @@ export function telaHistorico({ frascos, hist: histTodo, hoje, hr = {}, limiteEd
   ${recentes}
   ${wrapped}
   ${calendario(histTodo.filter(deAnalise), frascos, ate, de)}
-  <div class="bloco"><h3>${doPeriodo ? "Registros do período" : "Últimos 30 registros"} · Dia e Noite</h3><div class="lista">${hist.slice(-30).reverse().map(r => `<article class="card compacto"><span class="pos">${slotIcone(r.slot)}</span><div style="min-width:0"><b>${esc(r.perfume)}</b><div class="casa">${esc(r.data)} · ${slotNome(r.slot)}${r.sprays ? ` · ${esc(r.sprays)} sprays` : ""}${r.pendente ? " · na fila" : ""}</div></div><span></span></article>`).join("")}</div></div>
+  <div class="bloco"><h3>${doPeriodo ? "Registros do período" : "Últimos 30 registros"} · Dia, Praia e Noite</h3><div class="lista">${hist.slice(-30).reverse().map(r => `<article class="card compacto"><span class="pos">${slotIcone(r.slot)}</span><div style="min-width:0"><b>${esc(r.perfume)}</b><div class="casa">${esc(r.data)} · ${slotNome(r.slot)}${r.sprays ? ` · ${esc(r.sprays)} sprays` : ""}${r.pendente ? " · na fila" : ""}</div></div><span></span></article>`).join("")}</div></div>
   <p class="nota">Contas do período (ranking de mais uso, dias sem uso, gráficos…) estão em <button class="nome-inline" data-ir="analises">Análises</button>.</p>
   ${blocoExportar(exp)}`;
 }
@@ -185,7 +185,7 @@ const OC_CURTA = { Lazer: "Lz", "T.Inf": "TI", "T.For": "TF", "N.Inf": "NI", "N.
 const pct = x => `${Math.round(x * 100)}%`;
 
 /** Mais › Análises: as contas do período (mesmo seletor do Histórico) + análises novas. */
-const USO_VER = [["tudo", "Tudo"], ["M", "☀︎ Dia"], ["N", "☾ Noite"], ["E", "🏃 Esporte"]];
+const USO_VER = [["tudo", "Tudo"], ["M", "☀︎ Dia"], ["N", "☾ Noite"], ["P", "🏖️ Praia"], ["E", "🏃 Esporte"]];
 const iniciais = n => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
 
 /** Uso × temperatura: X = faixas de temperatura (do MF ao MQ, frio → quente), Y = faixas de quantidade de uso (13+ em cima)
@@ -320,7 +320,7 @@ export function telaAnalises({ mdPer = "tudo", mdOc = "", arquetipos = [], frasc
     <ol class="rk-sem-uso">${rk.slice(0, 15).map(linha).join("")}</ol>
     ${rk.length > 15 ? `<details><summary>Ver os outros ${rk.length - 15}</summary><ol class="rk-sem-uso" start="16">${rk.slice(15).map((x, i) => linha(x, i + 15)).join("")}</ol></details>` : ""}</div>`; })()}
 
-  <div class="bloco"><h3>Ranking de uso · faixa de temperatura × Dia / Noite / Esporte</h3>
+  <div class="bloco"><h3>Ranking de uso · faixa de temperatura × Dia / Noite / Praia / Esporte</h3>
     ${rkFx.n ? `<div class="tabela"><table class="mapa-uso rk-faixa"><thead><tr><th></th>${PERIODOS_FAIXA.map(([, r]) => `<th>${r}</th>`).join("")}</tr></thead>
       <tbody>${FX_CURTA.map((fx, i) => `<tr><th>${pinta(i)}${fx}</th>${PERIODOS_FAIXA.map(([p]) => {
         const l = rkFx.celulas.get(`${i}|${p}`) || [], tot = l.reduce((t, x) => t + x.n, 0);
