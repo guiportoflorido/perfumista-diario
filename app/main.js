@@ -30,7 +30,8 @@ const dna = { dias: 90, mala: 5 };
 import { aprender, personalizar, observar, painel, semana } from "./inteligencia.js";
 import { universo, montarUniverso } from "./universo.js";
 import { simular } from "./afinidade.js";
-export const APP_VERSAO = "6.1";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+import { momentosDoDia, recentesDoMomento, somarDias } from "./momentos.js";
+export const APP_VERSAO = "6.2";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -410,11 +411,6 @@ function instalarBusca() {
     }
     if (b?.dataset.rapido) {
       const perfume = b.dataset.rapido, slot = slotDaHora();
-      if ($("#rg-perfume")) {
-        $("#rg-perfume").value = perfume;
-        $("#rg-sprays").focus();
-        return;
-      }
       abrirRegistro({ perfume, slot, sugerido: sugeridoHoje(slot, perfume) });
     }
   };
@@ -894,26 +890,99 @@ async function excluirAmostra() {
 }
 
 // ───────────────────────── registrar ─────────────────────────
-function formRegistro(p = {}) {
-  const hoje = hojeISO(), hr = new Date().getHours();
-  const slot = p.slot || (hr < 19 ? "M" : "N");
+function formRegistro(p) {
+  const hoje = hojeISO(), data = p.data || hoje, slot = p.slot;
   const nomes = nomesRegistraveis(planilha().tiers, S.frascosAtivos);
-  return `<form class="bloco" id="formRegistro" autocomplete="off">
+  return `<form class="bloco" id="formRegistro" autocomplete="off" novalidate>
     <div class="campos">
-      <label>Data<input type="date" id="rg-data" value="${esc(p.data || hoje)}" max="${hoje}" required></label>
-      <label>Slot<select id="rg-slot">${opcoesSlot(slot)}</select></label>
-      <label class="largo">Perfume<input id="rg-perfume" list="rg-nomes" value="${esc(p.perfume || "")}" placeholder="Nome no diário" required></label>
-      <label>Ocasião<select id="rg-ocasiao"><option value="">—</option>${OCAS_REGISTRO.map(o => `<option value="${o}" ${(p.ocasiao || OCAS_DO_SLOT[p.slot] || "") === o ? "selected" : ""}>${ROT_OC[o]}</option>`).join("")}</select></label>
-      <label>Sprays reais<input id="rg-sprays" inputmode="numeric" value="${esc(p.sprays ?? "")}" placeholder="${p.sugerido ? `sugerido ${p.sugerido}` : ""}"></label>
+      <label>Sprays reais<input id="rg-sprays" inputmode="numeric" value="${esc(p.sprays ?? "")}" placeholder="${p.sugerido ? `sugerido ${esc(p.sugerido)}` : ""}"></label>
+      <label>Ocasião<select id="rg-ocasiao"><option value="">—</option>${OCAS_REGISTRO.map(o => `<option value="${o}" ${(p.ocasiao || OCAS_DO_SLOT[slot] || "") === o ? "selected" : ""}>${ROT_OC[o]}</option>`).join("")}</select></label>
       <div class="campo largo"><span>NotaDia (fit do slot, 1–5)</span>${chipsNota("rg-nota")}</div>
-      <div class="largo" id="rg-vivo-box" style="display:contents">${blocoVivo("rg", p.data || hoje, slot)}</div>
-      <label class="largo">Obs<input id="rg-obs" value=""></label>
+      <div class="largo" id="rg-vivo-box" style="display:contents">${blocoVivo("rg", data, slot)}</div>
     </div>
+    <details class="mais-campos"><summary>Data, slot, perfume e observação</summary><div class="campos">
+      <label>Data<input type="date" id="rg-data" value="${esc(data)}" max="${hoje}"></label>
+      <label>Slot<select id="rg-slot">${opcoesSlot(slot)}</select></label>
+      <label class="largo">Perfume<input id="rg-perfume" list="rg-nomes" value="${esc(p.perfume)}" placeholder="Nome no diário"></label>
+      <label class="largo">Obs<input id="rg-obs" value=""></label>
+    </div></details>
     <datalist id="rg-nomes">${nomes.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
     <input type="hidden" id="rg-sugerido" value="${esc(p.sugerido ?? "")}">
-    <p class="nota">Temp e Td entram sozinhos só para hoje (Td só se observado em Congonhas). Registro retroativo fica com clima vazio.</p>
-    <div class="linha-flex"><button class="btn" type="submit">Registrar</button>${p.folha ? `<button class="btn sec" type="button" data-fechar>Cancelar</button>` : ""}</div>
+    <p class="nota">${data === hoje ? "Temp e Td entram sozinhos (Td só se observado em Congonhas)." : "Registro retroativo: fica sem clima."}</p>
+    <div class="linha-flex"><button class="btn" type="submit">Registrar</button><button class="btn sec" type="button" data-fechar>Cancelar</button></div>
   </form>`;
+}
+
+const dataLonga = d => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+/** Dia aberto em Registrar: hoje, a menos que as setas tenham escolhido outro (dentro do prazo de edição). */
+function diaRegistro() {
+  const hoje = hojeISO();
+  return S.regDia && S.regDia < hoje && S.regDia >= limiteEdicao(hoje) ? S.regDia : hoje;
+}
+/** Foto do perfume, ou ícone do arquétipo, também para decants e amostras fora da coleção. */
+function iconeRegistro(nome, tam) {
+  const f = frascoDe(nome) || (listaMercado().lista || []).find(p => p.nome === nome);
+  return iconeFrasco(f, tam);
+}
+
+function cartaoMomento({ slot, reg: r }) {
+  const rotulo = `<span class="mm-rot"><span aria-hidden="true">${slotIcone(slot)}</span> ${esc(slotNome(slot))}</span>`;
+  if (!r) return `<button class="mm vazio-mm" data-mm-slot="${slot}"><span class="mm-ic" aria-hidden="true">+</span><span class="mm-txt">${rotulo}<b>Qual você usou?</b></span></button>`;
+  const det = [r.ocasiao && slot !== "E" && slot !== "P" && (ROT_OC[r.ocasiao] || r.ocasiao), r.sprays && `${r.sprays} spray${r.sprays === "1" ? "" : "s"}`, r.notaDia ? `nota ${r.notaDia}` : "sem nota", r.pendente && "na fila"].filter(Boolean);
+  return `<div class="mm"><span class="mm-ic">${iconeRegistro(r.perfume, 52)}</span><span class="mm-txt">${rotulo}<b>${esc(r.perfume)}</b><small>${esc(det.join(" · "))}</small></span>
+    <button class="mm-ed" data-editar-reg="${esc(idRegistro(r))}" aria-label="Editar ${esc(r.perfume)}, ${esc(slotNome(slot))}">editar</button></div>`;
+}
+
+function blocoMomentos() {
+  const hoje = hojeISO(), data = diaRegistro(), hr = new Date().getHours();
+  const { cartoes, extras } = momentosDoDia(historico(), data);
+  const titulo = data === hoje ? (hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite") : data === somarDias(hoje, -1) ? "Ontem" : `Há ${Math.round((Date.parse(hoje) - Date.parse(data)) / 86400000)} dias`;
+  return `<section class="bloco momentos" aria-label="Registros do dia">
+    <div class="mm-topo"><div><span class="mm-data">${esc(dataLonga(data).replace(/^./, c => c.toUpperCase()))}</span><h2>${titulo}</h2></div>
+      <div class="mm-nav"><button class="btn sec peq" data-mm-dia="${somarDias(data, -1)}" aria-label="Dia anterior" ${data <= limiteEdicao(hoje) ? "disabled" : ""}>‹</button><button class="btn sec peq" data-mm-dia="${somarDias(data, 1)}" aria-label="Dia seguinte" ${data >= hoje ? "disabled" : ""}>›</button></div></div>
+    ${cartoes.map(cartaoMomento).join("")}
+    <div class="mm-extras">${extras.map(s => `<button data-mm-slot="${s}">+ ${esc(slotNome(s))}</button>`).join("")}${data !== hoje ? `<button data-mm-dia="${hoje}">Voltar para hoje</button>` : ""}</div>
+  </section>`;
+}
+
+/** Folha “Qual você usou?”: sugestões de hoje, recentes daquele momento e busca em tudo o que dá para registrar. */
+function abrirEscolha(slot) {
+  const data = diaRegistro();
+  S.escolha = { slot, data };
+  $("#folha").innerHTML = `<div class="veu" data-fechar><div class="folha escolha" role="dialog" aria-modal="true" aria-labelledby="mmT">
+    <div class="linha-flex"><div><span class="mm-data">${slotIcone(slot)} ${esc(slotNome(slot))} · ${data === hojeISO() ? "hoje" : esc(dataLonga(data))}</span><h2 id="mmT">Qual você usou?</h2></div><span class="esp"></span><button class="btn sec peq" data-fechar>Fechar</button></div>
+    <input id="mm-q" type="search" placeholder="Buscar por nome, casa ou arquétipo" aria-label="Buscar perfume" autocomplete="off">
+    <div id="mm-lista">${listaEscolha("")}</div></div></div>`;
+}
+function listaEscolha(q) {
+  const { slot, data } = S.escolha, base = slotBase(slot);
+  const nomes = nomesRegistraveis(planilha().tiers, S.frascosAtivos), validos = new Set(nomes);
+  const merc = new Map((listaMercado().lista || []).map(p => [p.nome, p]));
+  const linha = nome => {
+    const f = frascoDe(nome) || merc.get(nome), sub = [f?.casa, f?.arquetipo].filter(Boolean).join(" · ");
+    return `<button class="mm-op" data-mm-nome="${esc(nome)}"><span class="mm-ic">${iconeRegistro(nome, 36)}</span><span><b>${esc(nome)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+  };
+  const grupo = (t, ns) => (ns.length ? `<h3>${t}</h3><div class="mm-ops">${ns.map(linha).join("")}</div>` : "");
+  const termos = normalizarBusca(q).split(/\s+/).filter(Boolean);
+  if (termos.length) {
+    const achados = nomes.filter(n => { const f = frascoDe(n) || merc.get(n), t = normalizarBusca([n, f?.casa, f?.arquetipo].filter(Boolean).join(" ")); return termos.every(x => t.includes(x)); })
+      .sort((a, b) => a.localeCompare(b, "pt-BR"));
+    return achados.length ? grupo(achados.length === 1 ? "1 perfume" : `${achados.length} perfumes`, achados.slice(0, 60)) : `<p class="nota">Nenhum perfume encontrado. Tente outra casa ou arquétipo.</p>`;
+  }
+  // sugestão só para hoje: é a lista da tela Hoje. Esportes usa a camada custo; Praia não tem sugestão do motor.
+  const slots = data === hojeISO() ? S.resultado?.slots || [] : [];
+  const sug = (base === "E" ? slots.find(x => x.custo?.length)?.custo : slots.find(x => (x.nome === "Dia" ? "M" : x.nome === "Noite" ? "N" : "") === base)?.top) || [];
+  const sugeridos = sug.map(t => t.nome).filter(n => validos.has(n)).slice(0, 5);
+  const recentes = recentesDoMomento(historico(), slot, 11).filter(n => validos.has(n) && !sugeridos.includes(n)).slice(0, 6);
+  const vistos = new Set([...sugeridos, ...recentes]);
+  return grupo("Sugestões de hoje", sugeridos) + grupo(`Recentes · ${esc(slotNome(base))}`, recentes)
+    + grupo("Coleção", S.frascosAtivos.map(f => f.nome).filter(n => !vistos.has(n)).sort((a, b) => a.localeCompare(b, "pt-BR")))
+    + `<p class="nota">Decants e amostras: use a busca.</p>`;
+}
+function escolherPerfume(perfume) {
+  const { slot, data } = S.escolha, hoje = data === hojeISO();
+  const so = hoje && S.resultado?.slots.find(x => (x.nome === "Dia" ? "M" : "N") === slot);
+  abrirRegistro({ perfume, slot, data, sugerido: hoje ? sugeridoHoje(slot, perfume) : "", ocasiao: so ? ocasiaoDominante(so) : "" });
 }
 
 function telaRegistrar() {
@@ -922,7 +991,7 @@ function telaRegistrar() {
   const h = historico().slice(-14).reverse();
   return `<h2>Registrar uso</h2>
   ${blocoSync()}
-  ${formRegistro()}
+  ${blocoMomentos()}
   ${abertos.length ? `<div class="bloco"><h3>Na fila · ${abertos.length}</h3><div class="lista">${abertos.map(r => `
     <div class="card"><span class="pos" title="${esc(slotNome(r.slot))}">${slotIcone(r.slot)}</span><div style="min-width:0"><b>${esc(r.perfume)}</b><div class="casa">${esc(r.data)} · ${slotNome(r.slot)}${r.sprays ? ` · ${esc(r.sprays)} sprays` : ""}</div></div><span></span>
       <div class="pq">${r.estado === "conflito" ? (r.slot === "M" || r.slot === "N" ? `Na planilha já existe <b>${esc(r.existente)}</b> neste slot. Foi uma 2ª aplicação ou uma troca?` : `Na planilha já existe <b>${esc(r.existente)}</b> neste slot. Foi uma troca?`) : r.estado === "erro" ? `<span class="erro-txt">${esc(r.erro)}</span>` : configurado() ? "Aguardando envio." : "Configure a planilha em Ajustes para enviar."}</div>
@@ -934,7 +1003,7 @@ function telaRegistrar() {
 
 function abrirRegistro(p) {
   $("#folha").innerHTML = `<div class="veu" data-fechar><div class="folha" role="dialog" aria-modal="true" aria-label="Registrar uso">
-    <div class="linha-flex"><h2>Usei ${esc(p.perfume)}</h2></div>${formRegistro({ ...p, folha: true })}</div></div>`;
+    <div class="linha-flex mm-cab"><span class="mm-ic">${iconeRegistro(p.perfume, 52)}</span><div><span class="mm-data">${slotIcone(p.slot)} ${esc(slotNome(p.slot))}${p.data && p.data !== hojeISO() ? ` · ${esc(dataLonga(p.data))}` : ""}</span><h2>Usei ${esc(p.perfume)}</h2></div></div>${formRegistro(p)}</div></div>`;
   $("#rg-sprays").focus();
 }
 
@@ -947,6 +1016,7 @@ function sugeridoHoje(slot, perfume) {
 async function salvarRegistro() {
   const data = $("#rg-data").value, slot = $("#rg-slot").value, perfume = $("#rg-perfume").value.trim();
   if (!data || !perfume) { toast("Preencha data e perfume."); return; }
+  if (data > hojeISO()) { toast("A data não pode ser no futuro."); return; }
   const nomes = nomesRegistraveis(planilha().tiers, S.frascosAtivos);
   if (planilha().tiers.length && !nomes.includes(perfume)) { toast(`“${perfume}” não está na aba Tiers. Use o nome exato da lista.`); return; }
   if (historico().some(r => r.data === data && r.slot === slot && r.perfume === perfume)) { toast("Esse registro já existe."); return; }
@@ -1376,7 +1446,7 @@ document.addEventListener("click", async e => {
     }
     return;
   }
-  if (b.closest("#abas")) { S.candidato = null; const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); render(); window.scrollTo(0, 0); return; }
+  if (b.closest("#abas")) { S.candidato = null; const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); S.regDia = null; render(); window.scrollTo(0, 0); return; }
   if (b.dataset.subGrupo) { S.candidato = null;   // trocar de sub-aba sem rolar para o topo
     const g = b.dataset.subGrupo; S.sub = { ...S.sub, [g]: b.dataset.sub }; gravar("sub", S.sub);
     S.aba = abaDe(g, b.dataset.sub); render(); return;
@@ -1398,6 +1468,9 @@ document.addEventListener("click", async e => {
     g.querySelectorAll("button[data-nota]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.nota === novo && novo !== "")));
     return;
   }
+  if (b.dataset.mmSlot) { abrirEscolha(b.dataset.mmSlot); return; }
+  if (b.dataset.mmNome) { escolherPerfume(b.dataset.mmNome); return; }
+  if (b.dataset.mmDia) { S.regDia = b.dataset.mmDia; render(); return; }
   if (b.dataset.editarReg) { abrirEdicaoRegistro(b.dataset.editarReg); return; }
   if (b.dataset.colOrd) { S.filtro = { ...S.filtro, ords: tocarOrd(ordsDe(S.filtro, "tier"), b.dataset.colOrd) }; gravar("filtro", S.filtro); render(); return; }
   if (b.dataset.ordDir) { mudarOrdem(b.dataset.ordDir, Number(b.dataset.n), { inverter: true }); return; }
@@ -1563,6 +1636,7 @@ document.addEventListener("toggle", e => {
 
 document.addEventListener("input", e => {
   if (e.target.id === "col-q") { S.filtro = { ...S.filtro, q: e.target.value }; gravar("filtro", S.filtro); render(); }
+  if (e.target.id === "mm-q") $("#mm-lista").innerHTML = listaEscolha(e.target.value);
   if (e.target.id === "am-q") { S.am = { ...S.am, q: e.target.value }; gravar("am", S.am); render(); }
   if (e.target.id?.startsWith("av-")) e.target.dataset.mexido = "eu";
   if (e.target.id === "mf-q") { S.mf = { ...S.mf, q: e.target.value }; S.mfLimite = 60; gravar("mf", S.mf); render(); }

@@ -97,7 +97,7 @@ export function cena(tela, anterior, entrada, filtro) {
   if (reduzir.matches || !tela.animate || (!entrada && !filtro)) return;
   navegar(anterior, document.querySelector("#abas [aria-current]"));
   const alvos = new Set();
-  const seletor = ".vitrine, .kpis, .barras, .dna, .cal, .periodo, .roda, .mapa-clima, #formRegistro, .tabelao";
+  const seletor = ".vitrine, .kpis, .barras, .dna, .cal, .periodo, .roda, .mapa-clima, .momentos, .tabelao";
   for (const el of tela.querySelectorAll(seletor)) {
     if (filtro === "mala" && !el.querySelector("[data-dna=mala]")) continue;
     alvos.add(el.closest(".capa") || el);
