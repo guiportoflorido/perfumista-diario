@@ -976,3 +976,34 @@ body:has(#busca[open]) { overflow: hidden; }
 .astro > div { margin:12px 0; }
 .cosmos summary,.cosmos details { color:#c6d9db; font-size:13px; margin-top:12px; }
 
+
+/* ── Registrar por momentos: o dia em cartões ── */
+.momentos { gap: 10px; }
+.mm-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 4px; }
+.mm-topo h2 { font-size: 28px; margin: 2px 0 0; }
+.mm-nav { display: flex; gap: 6px; }
+.mm-nav .btn { min-width: 44px; min-height: 44px; box-sizing: border-box; padding: 0; font-size: 20px; }
+.mm-data { color: var(--suave); font-size: 14px; }
+.mm { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 14px; min-height: 80px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: var(--r); }
+.mm.vazio-mm { cursor: pointer; border: 1.5px dashed color-mix(in srgb, var(--leve) 55%, transparent); }
+.mm.vazio-mm:active, .mm-op:active { background: var(--afund); }
+.mm:focus-visible, .mm-op:focus-visible, .mm-ed:focus-visible, .mm-extras button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.mm-ic { flex: none; display: grid; place-items: center; min-width: 36px; }
+.mm > .mm-ic { width: 52px; height: 52px; }
+.vazio-mm > .mm-ic { border-radius: 14px; background: var(--afund); color: var(--acento); font: 500 24px/1 var(--f); }
+.mm-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mm-txt b { font: 650 17px/1.25 var(--f); overflow-wrap: anywhere; }
+.mm-txt small, .mm-op small { color: var(--suave); font-size: 13px; }
+.mm-rot { font: 700 12px/1.3 var(--f); color: var(--acento); }
+.mm-ed, .mm-extras button { all: unset; cursor: pointer; color: var(--acento); font: 600 14px/1 var(--f); text-decoration: underline; text-underline-offset: 3px; padding: 15px 4px; }
+.mm-extras { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.mm-cab { flex-wrap: nowrap; }
+.folha.escolha { height: 90vh; }
+#mm-q { width: 100%; font-size: 16px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: var(--r-p); background: var(--sup); }
+#mm-lista { display: flex; flex-direction: column; gap: 10px; }
+.mm-ops { background: var(--sup); border-radius: var(--r); overflow: hidden; }
+.mm-op { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+.mm-op + .mm-op { border-top: .5px solid var(--linha); }
+.mm-op b { font: 600 15.5px/1.25 var(--f); }
+.mm-op small { display: block; }
+.mais-campos summary { cursor: pointer; color: var(--acento); font: 600 14px/1 var(--f); padding: 14px 0; }
