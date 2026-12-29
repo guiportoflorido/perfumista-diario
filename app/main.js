@@ -31,7 +31,7 @@ import { aprender, personalizar, observar, painel, semana } from "./inteligencia
 import { universo, montarUniverso } from "./universo.js";
 import { simular } from "./afinidade.js";
 import { momentosDoDia, recentesDoMomento, somarDias } from "./momentos.js";
-export const APP_VERSAO = "6.2";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
+export const APP_VERSAO = "6.3";  // sobe a cada publicação: confere no topo da tela se o celular pegou a versão nova
 const S = { motionOk: !movimentoPedePermissao() && "DeviceMotionEvent" in globalThis, aba: "hoje", frascos: [], frascosAtivos: [], frascosBia: [], avisosTiers: null, medidos: [], fichas: {}, versao: {}, prev: null, prevOffline: false,
   prevErro: null, metar: null, metarMotivo: null, clima: null, resultado: null, erroMotor: null, entrada: "", carregandoClima: true,
   sync: { estado: "ocioso", msg: "" }, hr: ler("hr", { preset: "tudo" }), tokenNovo: null, playbook: null, janelas: new Map(),
@@ -184,7 +184,7 @@ function recalcular() {
   S.entrada = dia.textoManual ?? montarEntrada({ data, clima: S.clima, aj, dia, manha: manha?.perfume, diario });
   S.memoria = aprender(h, S.frascosAtivos, data);
   S.semana = null;
-  S.slide = 0;
+  S.sug = {};
   try {
     S.resultado = rodar(S.entrada, S.frascosAtivos);
     personalizar(S.resultado, ler("adaptarDNA", true) ? S.memoria : []);
@@ -251,7 +251,7 @@ function render() {
   const anterior = $("#abas [aria-current]");
   const vista = S.aba === "colecao" ? S.sub.colecao : S.aba;
   const mudouVista = vista !== S.vistaAnimada;
-  const destaque = S.aba === "hoje" ? ".capa" : S.aba === "mercado" ? ".kpis" : null;
+  const destaque = S.aba === "hoje" ? ".momentos" : S.aba === "mercado" ? ".kpis" : null;
   const aguardando = destaque && !$(destaque, $("#tela"));
   S.vistaAnimada = vista;
   document.querySelectorAll("#abas button").forEach(b => {
@@ -322,53 +322,6 @@ function blocoAvisosTiers() {
   return itens.length ? `<div class="bloco" id="avisosTiers"><h3>Dados · aba Tiers × grade</h3><ul class="avisos">${itens.join("")}</ul></div>` : "";
 }
 
-// A capa usa a mesma recomendação e o mesmo formulário dos cartões detalhados.
-function capa(dia) {
-  const cod = slotDaHora(dia), slot = slotHoraRes(dia);
-  const uso = historico().filter(r => r.data === dia.data && slotBase(r.slot) === cod).at(-1);
-  const opcoes = slot?.top.slice(0,3) || [];
-  // Entre as duas alternativas, destaca como surpresa o arquétipo menos habitual.
-  const frequencia = t => S.memoria?.find(x=>x.nome===t.arquetipo && x.slot===cod)?.n || 0;
-  if (opcoes.length===3 && frequencia(opcoes[1])<frequencia(opcoes[2])) [opcoes[1],opcoes[2]]=[opcoes[2],opcoes[1]];
-  const indice = uso || !opcoes[S.slide] ? 0 : S.slide;
-  const top = opcoes[indice];
-  if (!uso && top) observar(dia.data,cod,slot,historico());
-  const f = uso ? S.frascos.find(x => x.nome === uso.perfume) : top;
-  const nome = uso?.perfume || f?.nome;
-  if (!nome) return "";
-  const foto = f && fotoMini(doMercado(f.casa, nome), "capa-foto");
-  const periodo = cod === "M" ? "dia" : "noite";
-  const sprays = uso ? uso.sprays : ajustarSprays(top.r.f, top.sprays, ajSpray());
-  const rotulo = uso ? "Registrado" : cod === "M" ? "Escolha do dia" : "Escolha da noite";
-  const clima = S.clima?.chuva?.v ? "chuvoso" : (new Date().getHours() >= 18 || new Date().getHours() < 6) ? "estrelado" : "solar";
-  const modos = ["Seguro", "A jogada", "Surpreenda-me"];
-  const sinal = S.memoria?.find(x=>x.slot===cod && x.nome===f?.arquetipo);
-  return `<section class="capa ${periodo} ${clima}" aria-label="${rotulo}">
-    <div class="vitrine" aria-hidden="true">
-      <svg viewBox="0 0 120 176" fill="none" stroke="currentColor" stroke-width="1.4">
-        <rect x="36" y="12" width="48" height="23" rx="3" fill="currentColor"/>
-        <path d="M44 35v12h32V35M15 65h90M15 148h90M23 149v6h74v-6"/>
-        <rect x="15" y="47" width="90" height="114" rx="10"/>
-        <rect x="30" y="80" width="60" height="54" rx="1"/>
-        <path d="M48 91h24M48 123h24"/>
-        <text x="60" y="115" fill="currentColor" stroke="none" font-family="Georgia,serif" font-size="24" text-anchor="middle">P</text>
-      </svg>${foto || ""}
-    </div>
-    <div class="edicao">${rotulo}</div>
-    ${!uso && opcoes.length>1 ? `<div class="modos">${opcoes.map((t,i)=>`<button data-slide="${i}" aria-pressed="${i===indice}">${modos[i]}</button>`).join("")}</div>` : ""}
-    <h2>${esc(nome)}</h2>
-    ${f ? `<div class="capa-casa">${esc(f.casa)} · ${esc(f.arquetipo)}</div>` : ""}
-    <div class="dose">${sprays ? esc(String(sprays)) + " sprays" : ""}${uso ? (uso.pendente ? " · na fila" : "") : " · até " + vivoTxt(top)}</div>
-    <div class="atalhos">
-      ${uso ? '<button data-atalho="historico">Histórico</button>' :
-      `<button data-usei="${esc(nome)}" data-slot="${cod}" data-sprays="${top.sprays}" data-ajustado="${sprays}">Usei este</button>`}
-      ${slot ? `<button data-opcoes="${cod}">Ver opções ↓</button>` : ""}
-    </div>
-    <div class="pista">${sinal ? `${esc(sinal.nome)} · ${sinal.n} usos ${cod==="M"?"de dia":"à noite"} nos últimos 180 dias${top?.ajuste && !uso ? ` · ajuste ${nf(top.ajuste*100)}%` : ""}` : f ? `Sem usos anteriores de ${esc(f.arquetipo)} neste período do dia nos últimos 180 dias.` : ""}
-    </div>
-  </section>`;
-}
-
 const normalizarBusca = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "");
 function instalarBusca() {
   document.addEventListener("error", e => {
@@ -428,30 +381,28 @@ function saudacao() {
   return hora<6 || hora>=18 ? "Boa noite" : hora<12 ? "Bom dia" : "Boa tarde";
 }
 
+/** Hoje: o dia em cartões (sugestão e registro no mesmo lugar). Todo o resto fica recolhido em “Ajustar e ver detalhes”. */
 function telaHoje() {
-  const dia = estadoDia(), c = S.clima;
-  const t0 = new Date(dia.data + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
-  const titulo = t0.charAt(0).toUpperCase() + t0.slice(1);
-  if (S.carregandoClima && !c) return `<h2 class="data-hoje">${esc(titulo)}</h2><p class="nota">Buscando a previsão para ${esc(ajustes().local)}…</p>`;
-  const nome = nomeHoje(dia, c);
+  const dia = estadoDia(), c = S.clima, semTemp = c && (!c.Tmin || !c.Tmax), nome = nomeHoje(dia, c);
+  const avisos = S.resultado?.avisos || [];
   return `
-  <h2 class="data-hoje">${saudacao()} · ${esc(titulo)}</h2>
-  ${nome ? `<p class="nome-dia">${esc(nome)}</p>` : ""}
-  ${capa(dia)}
+  ${blocoMomentos()}
+  ${S.carregandoClima && !c ? `<p class="nota">Buscando a previsão para ${esc(ajustes().local)}…</p>` : ""}
+  ${semTemp ? blocoClima(c, dia) : ""}
+  ${S.erroMotor && c && !semTemp ? `<div class="bloco"><p class="erro-txt">Não consegui rodar a recomendação: ${esc(S.erroMotor)}</p></div>` : ""}
   ${bannerWrapped()}
   ${blocoSync()}
-  ${blocoClima(c, dia)}
-  ${blocoContexto(dia)}
-  ${S.semana ??= semana(S.prev,ajustes(),dia.data,S.frascosAtivos,historico(),S.prevOffline)}
-  ${S.erroMotor && (!c || (c.Tmin && c.Tmax)) ? `<div class="bloco"><p class="erro-txt">Não consegui rodar a recomendação: ${esc(S.erroMotor)}</p></div>` : ""}
-  ${S.resultado ? (() => {
-    const slots = S.resultado.slots;
-    if (slots.length < 2) return slots.map(s => blocoSlot(s, true)).join("");   // "Só um perfume hoje": um slot só, sempre aberto
-    const exp = slotDaHora(dia);
-    return slots.map(s => blocoSlot(s, (s.nome === "Dia" ? "M" : "N") === exp)).join("");
-  })() : ""}
-  ${S.resultado && S.resultado.avisos.length ? `<details class="bloco premissas"><summary>Premissas do modelo (${S.resultado.avisos.length})</summary><ul class="avisos">${S.resultado.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>` : ""}
-  ${blocoAvancado(dia)}`;
+  <details class="det-hoje" id="detHoje" ${S.detHoje ? "open" : ""}><summary>Ajustar e ver detalhes<small>Clima, agenda, ranking completo e próximos dias</small></summary>
+    <div class="det-corpo">
+    ${nome ? `<p class="nome-dia">${esc(nome)}</p>` : ""}
+    ${semTemp ? "" : blocoClima(c, dia)}
+    ${blocoContexto(dia)}
+    ${(S.resultado?.slots || []).map((s, i, t) => blocoSlot(s, t.length < 2 || (s.nome === "Dia" ? "M" : "N") === slotDaHora(dia))).join("")}
+    ${S.semana ??= semana(S.prev,ajustes(),dia.data,S.frascosAtivos,historico(),S.prevOffline)}
+    ${avisos.length ? `<details class="bloco premissas"><summary>Premissas do modelo (${avisos.length})</summary><ul class="avisos">${avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>` : ""}
+    ${blocoAvancado(dia)}
+    </div>
+  </details>`;
 }
 
 /** Slot da hora ("M" | "N"): o expandido em Hoje. Com um slot só, "M". */
@@ -925,22 +876,57 @@ function iconeRegistro(nome, tam) {
   return iconeFrasco(f, tam);
 }
 
-function cartaoMomento({ slot, reg: r }) {
+/** Sugestões do motor para um momento de hoje, já filtradas pelo que dá para registrar.
+ *  Esportes usa a camada custo; Praia não tem sugestão do motor. */
+function sugestoesDoMomento(slot) {
+  const base = slotBase(slot), slots = S.resultado?.slots || [], validos = new Set(nomesRegistraveis(planilha().tiers, S.frascosAtivos));
+  const lista = base === "E" ? slots.find(x => x.custo?.length)?.custo : slots.find(x => (x.nome === "Dia" ? "M" : x.nome === "Noite" ? "N" : "") === base)?.top;
+  return (lista || []).filter(t => validos.has(t.nome)).slice(0, 5);
+}
+
+/** Cartão do momento de agora, ainda vazio: a sugestão com o registro a um toque. */
+function cartaoSugestao(slot, sugs) {
+  const dia = estadoDia(), t = sugs[(S.sug?.[slot] || 0) % sugs.length], sprays = ajustarSprays(t.r.f, t.sprays, ajSpray());
+  observar(dia.data, slot, slotHoraRes(dia), historico());
+  return `<div class="mm-sug">
+    <button class="mm-sug-tx" data-ficha="${esc(t.nome)}" aria-label="Abrir a ficha de ${esc(t.nome)}"><span class="mm-ic">${iconeRegistro(t.nome, 76)}</span><span class="mm-txt"><span class="mm-rot"><span aria-hidden="true">${slotIcone(slot)}</span> ${esc(slotNome(slot))} · sugestão</span><b>${esc(t.nome)}</b><small>${esc(t.casa)} · ${esc(t.arquetipo)}</small><small>${sprays} spray${Number(sprays) === 1 ? "" : "s"} · vivo até ${vivoTxt(t)}</small></span></button>
+    <button class="btn" data-usei="${esc(t.nome)}" data-slot="${slot}" data-sprays="${t.sprays}" data-ajustado="${sprays}">Usei este</button>
+    <div class="mm-acoes">${sugs.length > 1 ? `<button class="btn sec" data-mm-outra="${slot}">Ver outra</button>` : ""}<button class="btn sec" data-mm-slot="${slot}">Usei outro</button></div>
+    ${slot === "M" ? chips("ocDia", OCAS_DIA, dia.ocDia) : chips("ocNoite", OCAS_NOITE, dia.ocNoite)}
+  </div>`;
+}
+
+function cartaoMomento({ slot, reg: r }, data) {
   const rotulo = `<span class="mm-rot"><span aria-hidden="true">${slotIcone(slot)}</span> ${esc(slotNome(slot))}</span>`;
-  if (!r) return `<button class="mm vazio-mm" data-mm-slot="${slot}"><span class="mm-ic" aria-hidden="true">+</span><span class="mm-txt">${rotulo}<b>Qual você usou?</b></span></button>`;
+  if (!r) {
+    const agora = slotDaHora(), sugs = data === hojeISO() && !(slot === "M" && agora === "N") ? sugestoesDoMomento(slot) : [];   // período que já passou: só pergunta o que foi usado
+    if (sugs.length && slot === agora) return cartaoSugestao(slot, sugs);
+    const t = sugs[0];
+    return t ? `<button class="mm vazio-mm" data-mm-slot="${slot}"><span class="mm-ic com-sug">${iconeRegistro(t.nome, 52)}</span><span class="mm-txt">${rotulo}<b>${esc(t.nome)}</b><small>Sugestão · toque para registrar ou trocar</small></span></button>`
+      : `<button class="mm vazio-mm" data-mm-slot="${slot}"><span class="mm-ic" aria-hidden="true">+</span><span class="mm-txt">${rotulo}<b>Qual você usou?</b></span></button>`;
+  }
   const det = [r.ocasiao && slot !== "E" && slot !== "P" && (ROT_OC[r.ocasiao] || r.ocasiao), r.sprays && `${r.sprays} spray${r.sprays === "1" ? "" : "s"}`, r.notaDia ? `nota ${r.notaDia}` : "sem nota", r.pendente && "na fila"].filter(Boolean);
   return `<div class="mm"><span class="mm-ic">${iconeRegistro(r.perfume, 52)}</span><span class="mm-txt">${rotulo}<b>${esc(r.perfume)}</b><small>${esc(det.join(" · "))}</small></span>
     <button class="mm-ed" data-editar-reg="${esc(idRegistro(r))}" aria-label="Editar ${esc(r.perfume)}, ${esc(slotNome(slot))}">editar</button></div>`;
 }
 
+/** Clima de hoje em uma linha, no topo dos cartões. */
+function climaCurto(c, dia) {
+  if (!c) return "";
+  const p = (rot, f) => f && `${rot} ${nf(f.T)}°`;
+  return [p("Dia", c.faixaDia), !dia.soUm && p("Noite", c.faixaNoite), ["", "pancadas", "chuva contínua"][c.chuva?.v ?? 0]].filter(Boolean).join(" · ");
+}
+
 function blocoMomentos() {
-  const hoje = hojeISO(), data = diaRegistro(), hr = new Date().getHours();
+  const hoje = hojeISO(), data = diaRegistro(), dia = estadoDia();
   const { cartoes, extras } = momentosDoDia(historico(), data);
-  const titulo = data === hoje ? (hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite") : data === somarDias(hoje, -1) ? "Ontem" : `Há ${Math.round((Date.parse(hoje) - Date.parse(data)) / 86400000)} dias`;
+  const titulo = data === hoje ? saudacao() : data === somarDias(hoje, -1) ? "Ontem" : `Há ${Math.round((Date.parse(hoje) - Date.parse(data)) / 86400000)} dias`;
+  const clima = data === hoje ? climaCurto(S.clima, dia) : "";
+  const visiveis = cartoes.filter(x => x.reg || !(data === hoje && dia.soUm && x.slot === "N"));   // "Só um perfume hoje"
   return `<section class="bloco momentos" aria-label="Registros do dia">
-    <div class="mm-topo"><div><span class="mm-data">${esc(dataLonga(data).replace(/^./, c => c.toUpperCase()))}</span><h2>${titulo}</h2></div>
+    <div class="mm-topo"><div><span class="mm-data">${esc(dataLonga(data).replace(/^./, c => c.toUpperCase()))}</span><h2>${titulo}</h2>${clima ? `<span class="mm-data">${esc(clima)}</span>` : ""}</div>
       <div class="mm-nav"><button class="btn sec peq" data-mm-dia="${somarDias(data, -1)}" aria-label="Dia anterior" ${data <= limiteEdicao(hoje) ? "disabled" : ""}>‹</button><button class="btn sec peq" data-mm-dia="${somarDias(data, 1)}" aria-label="Dia seguinte" ${data >= hoje ? "disabled" : ""}>›</button></div></div>
-    ${cartoes.map(cartaoMomento).join("")}
+    ${visiveis.map(x => cartaoMomento(x, data)).join("")}
     <div class="mm-extras">${extras.map(s => `<button data-mm-slot="${s}">+ ${esc(slotNome(s))}</button>`).join("")}${data !== hoje ? `<button data-mm-dia="${hoje}">Voltar para hoje</button>` : ""}</div>
   </section>`;
 }
@@ -969,10 +955,7 @@ function listaEscolha(q) {
       .sort((a, b) => a.localeCompare(b, "pt-BR"));
     return achados.length ? grupo(achados.length === 1 ? "1 perfume" : `${achados.length} perfumes`, achados.slice(0, 60)) : `<p class="nota">Nenhum perfume encontrado. Tente outra casa ou arquétipo.</p>`;
   }
-  // sugestão só para hoje: é a lista da tela Hoje. Esportes usa a camada custo; Praia não tem sugestão do motor.
-  const slots = data === hojeISO() ? S.resultado?.slots || [] : [];
-  const sug = (base === "E" ? slots.find(x => x.custo?.length)?.custo : slots.find(x => (x.nome === "Dia" ? "M" : x.nome === "Noite" ? "N" : "") === base)?.top) || [];
-  const sugeridos = sug.map(t => t.nome).filter(n => validos.has(n)).slice(0, 5);
+  const sugeridos = data === hojeISO() ? sugestoesDoMomento(slot).map(t => t.nome) : [];
   const recentes = recentesDoMomento(historico(), slot, 11).filter(n => validos.has(n) && !sugeridos.includes(n)).slice(0, 6);
   const vistos = new Set([...sugeridos, ...recentes]);
   return grupo("Sugestões de hoje", sugeridos) + grupo(`Recentes · ${esc(slotNome(base))}`, recentes)
@@ -1365,18 +1348,8 @@ async function removerFoto(id) {
 // ───────────────────────── eventos ─────────────────────────
 function mudarDia(fn) { const d = estadoDia(); fn(d); salvarDia(d); recalcular(); }
 
-let gestoCapa;
-document.addEventListener("touchstart", e => {
-  gestoCapa = e.target.closest(".capa") && e.touches.length===1 ? e.touches[0] : null;
-}, {passive:true});
-document.addEventListener("touchend", e => {
-  if (!gestoCapa) return;
-  const dx=e.changedTouches[0].clientX-gestoCapa.clientX, dy=e.changedTouches[0].clientY-gestoCapa.clientY;
-  gestoCapa=null;
-  const opcoes=document.querySelectorAll("[data-slide]");
-  if (opcoes.length && Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5)
-    opcoes[(S.slide+(dx<0?1:-1)+opcoes.length)%opcoes.length]?.click();
-}, {passive:true});
+// "Ajustar e ver detalhes" de Hoje continua aberto quando a tela é redesenhada (os ajustes ficam lá dentro)
+document.addEventListener("toggle", e => { if (e.target.id === "detHoje") S.detHoje = e.target.open; }, true);
 
 document.addEventListener("click", async e => {
   if (e.target.closest("label.ed, select[data-ed], select[data-am-status], select[data-am-dono]")) return;   // seletores na linha: não abrir a ficha
@@ -1386,12 +1359,6 @@ document.addEventListener("click", async e => {
   if (!b) return;
   if (b.hasAttribute("data-aprender")) {
     gravar("adaptarDNA", !ler("adaptarDNA", true)); recalcular(); return;
-  }
-  if (b.hasAttribute("data-slide")) {
-    S.slide = Number(b.dataset.slide);
-    $(".capa").outerHTML = capa(estadoDia());
-    $(".modos [aria-pressed=true]")?.focus({preventScroll:true});
-    return;
   }
   if (b.hasAttribute("data-simular")) {
     const atual = $("#folha .bb");
@@ -1420,18 +1387,9 @@ document.addEventListener("click", async e => {
     const k = b.dataset.multiLimpar.replace(/^col-/, "");
     S.filtro = { ...S.filtro, [k]: [] }; S.multiAberto = null; gravar("filtro", S.filtro); render(); return;
   }
-  if (b.dataset.atalho === "historico") { irPara("historico"); render(); window.scrollTo(0, 0); return; }
   if (b.hasAttribute("data-temperatura")) {
     $(".clima-mais").open = $("#ajClima").open = true;
     $('[data-ov="Tmin"]').focus();
-    return;
-  }
-  if (b.dataset.opcoes) {
-    const alvo = document.querySelector('[data-periodo="' + b.dataset.opcoes + '"]');
-    const detalhes = alvo?.closest("details");
-    if (detalhes) detalhes.open = true;
-    alvo?.focus({ preventScroll: true });
-    alvo?.scrollIntoView({ block: "start" });
     return;
   }
   if (b.id === "seloGrade") { irPara("ajustes"); render(); window.scrollTo(0, 0); setTimeout(() => $("#avisosTiers")?.scrollIntoView({ block: "center" }), 50); return; }
@@ -1446,7 +1404,7 @@ document.addEventListener("click", async e => {
     }
     return;
   }
-  if (b.closest("#abas")) { S.candidato = null; const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); S.regDia = null; render(); window.scrollTo(0, 0); return; }
+  if (b.closest("#abas")) { S.candidato = null; const g = b.dataset.aba; S.aba = abaDe(g, S.sub[g]); S.regDia = null; S.detHoje = false; render(); window.scrollTo(0, 0); return; }
   if (b.dataset.subGrupo) { S.candidato = null;   // trocar de sub-aba sem rolar para o topo
     const g = b.dataset.subGrupo; S.sub = { ...S.sub, [g]: b.dataset.sub }; gravar("sub", S.sub);
     S.aba = abaDe(g, b.dataset.sub); render(); return;
@@ -1469,6 +1427,11 @@ document.addEventListener("click", async e => {
     return;
   }
   if (b.dataset.mmSlot) { abrirEscolha(b.dataset.mmSlot); return; }
+  if (b.dataset.mmOutra) {
+    const cod = b.dataset.mmOutra;
+    S.sug = { ...S.sug, [cod]: (S.sug?.[cod] || 0) + 1 };
+    render(); $(`[data-mm-outra="${cod}"]`)?.focus({ preventScroll: true }); return;
+  }
   if (b.dataset.mmNome) { escolherPerfume(b.dataset.mmNome); return; }
   if (b.dataset.mmDia) { S.regDia = b.dataset.mmDia; render(); return; }
   if (b.dataset.editarReg) { abrirEdicaoRegistro(b.dataset.editarReg); return; }

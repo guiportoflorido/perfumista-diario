@@ -83,11 +83,6 @@ function revelar(el) {
   onda(".nota-chips button", {transform:"translateY(7px) scale(.8)"}, 300, 52);
   onda(".tabelao tbody tr:nth-child(-n+8)", {opacity:.1}, 350, 38);
   onda(".dna-anel", {transform:"rotate(-20deg) scale(.78)",opacity:.35}, 540, 0);
-  const frasco = el.querySelector(".vitrine");
-  if (frasco) {
-    animar(frasco, [{transform:"translateY(12px) rotate(-8deg)"}, {transform:"none"}], 670, 40, mola);
-    faiscas(frasco, 12, true);
-  }
 }
 
 // Só observa blocos com efeitos. Digitar ou sincronizar não reinicia a sequência.
@@ -97,10 +92,10 @@ export function cena(tela, anterior, entrada, filtro) {
   if (reduzir.matches || !tela.animate || (!entrada && !filtro)) return;
   navegar(anterior, document.querySelector("#abas [aria-current]"));
   const alvos = new Set();
-  const seletor = ".vitrine, .kpis, .barras, .dna, .cal, .periodo, .roda, .mapa-clima, .momentos, .tabelao";
+  const seletor = ".kpis, .barras, .dna, .cal, .periodo, .roda, .mapa-clima, .momentos, .tabelao";
   for (const el of tela.querySelectorAll(seletor)) {
     if (filtro === "mala" && !el.querySelector("[data-dna=mala]")) continue;
-    alvos.add(el.closest(".capa") || el);
+    alvos.add(el);
   }
   if (!("IntersectionObserver" in window)) return;
   observador = new IntersectionObserver((entradas, obs) => {

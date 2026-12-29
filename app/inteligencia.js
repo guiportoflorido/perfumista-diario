@@ -133,7 +133,7 @@ export function painel(hist, memoria) {
             .join("")
         : "Abra Hoje antes de registrar um uso para iniciar o comparativo."
     }
-    <div class="nota">Compara a última lista da capa neste aparelho antes do registro com o primeiro uso de dia ou noite. Sem reconstruir sugestões antigas.</div></section>`;
+    <div class="nota">Compara a última lista de Hoje neste aparelho antes do registro com o primeiro uso de dia ou noite. Sem reconstruir sugestões antigas.</div></section>`;
 }
 
 export function semana(prev, aj, hoje, frascos, hist, offline) {
