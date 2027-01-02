@@ -22,7 +22,7 @@ test("Coleção lista grade, camada custo e fora da grade; filtro Camada separa"
   assert.match(telaColecao(ctx({ camada: "custo" })), /<td class="cc-num">—<\/td>/);   // sem janelas no playbook
 });
 
-test("Roda: camada custo em círculos pontilhados no anel próprio do arquétipo; filtro Grade e custo · Só grade · Só custo; tier D fora", async () => {
+test("Roda: camada custo em círculos pontilhados na órbita do próprio tier; filtro Grade e custo · Só grade · Só custo; tier D fora", async () => {
   const { rodaSVG, telaRoda } = await import("../app/roda.js");
   const arquetipos = [{ nome: "Monge", cor: "#123456" }];
   const pontos = h => [...h.matchAll(/data-fr="([^"]+)"/g)].map(m => m[1]);
@@ -31,10 +31,17 @@ test("Roda: camada custo em círculos pontilhados no anel próprio do arquétipo
   assert.deepEqual(pontos(tudo).sort(), ["Custo A", "Grade S"]);
   assert.match(tudo, /class="r-fr r-custo" data-fr="Custo A"/);
   assert.match(tudo, /data-fr="Custo A"[\s\S]*?fill="#123456" class="r-ponto" style="--d:\d+ms;stroke:#123456"/);   // pontilhado na cor do arquétipo, contorno na cor do arquétipo
-  assert.match(tudo, /r-orb-custo/);
+  // distância do centro = tier, igual para grade, custo e Brasil
+  const custoA = frascos.find(f => f.nome === "Custo A");
+  const raio = (h, n) => { const m = h.match(new RegExp(`data-fr="${n}"[\\s\\S]*?cx="([\\d.]+)" cy="([\\d.]+)"`)); return Math.round(Math.hypot(m[1] - 450, m[2] - 450)); };
+  const porTier = ["S", "A", "B", "C"].flatMap(t => [{ ...custoA, nome: `Cu ${t}`, tier: t }, { ...custoA, nome: `Br ${t}`, tier: t, brasil: true }]);
+  for (const ver of ["tudo", "custo", "brasil"]) {
+    const h = rodaSVG({ ...base, frascos: porTier, ver }), pre = ver === "brasil" ? "Br" : "Cu";
+    assert.deepEqual(["S", "A", "B", "C"].map(t => raio(h, `${pre} ${t}`)), [357, 297, 237, 180]);
+  }
   assert.deepEqual(pontos(rodaSVG({ ...base, ver: "grade" })), ["Grade S"]);
   const so = rodaSVG({ ...base, ver: "custo" });
-  assert.deepEqual(pontos(so), ["Custo A"]); assert.doesNotMatch(so, /r-orb-S/);
+  assert.deepEqual(pontos(so), ["Custo A"]); assert.match(so, /r-orb-S/);
   const t = telaRoda({ ...base, ver: "custo" });
   assert.match(t, /data-roda-ver="custo" aria-selected="true">Custo<small>1<\/small>/);
 });

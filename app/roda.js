@@ -8,7 +8,6 @@ const TIERS = ["S", "A", "B", "C"];
 // ───────────────────────── roda ─────────────────────────
 const CX = 450, CY = 450, R_IN = 150, R_OUT = 385, R_LBL = 418;
 const RAIO_TIER = { S: R_OUT - 28, A: R_OUT - 88, B: R_OUT - 148, C: R_IN + 30 };
-const R_CUSTO = R_IN + 58;   // anel próprio da camada custo, entre as órbitas C e B (não é tier)
 const pol = (r, a) => [CX + r * Math.cos(a), CY + r * Math.sin(a)];
 const f1 = x => x.toFixed(1);
 export const VER_RODA = [["tudo", "Grade + Custo + Brasil"], ["grade", "Grade"], ["custo", "Custo"], ["brasil", "Brasil"], ["bia", "Bia"]];
@@ -26,8 +25,10 @@ export function porVer(frascos, ver) {
   return { grade, custo };
 }
 
-/** SVG da roda: setores dos 16 arquétipos (ícone + contagem), órbitas por tier, um ponto por frasco da grade.
- *  A camada custo fica fora das órbitas: círculos vazados e pontilhados num anel próprio dentro de cada arquétipo.
+const camadaOrdem = f => (f.brasil ? 2 : f.camada === "custo" ? 1 : 0);
+
+/** SVG da roda: setores dos 16 arquétipos (ícone + contagem), órbitas por tier, um ponto por frasco.
+ *  Custo e Brasil ficam na órbita do próprio tier, como a grade; o que os distingue é o círculo vazado (pontilhado = custo, tracejado = Brasil).
  *  ver = "tudo" | "grade" | "custo" | "brasil" | "bia" (frascos da Bia nas órbitas de tier). Tier D fica fora (não há órbita D). */
 export function rodaSVG({ frascos, arquetipos, gaps, verGaps, usosPor, ver = "tudo" }) {
   const pv = porVer(frascos, ver), comOrbita = f => TIERS.includes(f.tier);
@@ -50,13 +51,12 @@ export function rodaSVG({ frascos, arquetipos, gaps, verGaps, usosPor, ver = "tu
     const [cx, cy] = pol(R_IN - 64, mid);
     partes.push(`<text class="r-cnt" x="${f1(cx)}" y="${f1(cy)}" text-anchor="middle" dominant-baseline="middle" fill="${a.cor}">${c || "·"}</text>`);
   });
-  if (ver !== "custo" && ver !== "brasil") for (const t of TIERS) {
+  for (const t of TIERS) {
     partes.push(`<circle cx="${CX}" cy="${CY}" r="${RAIO_TIER[t]}" class="r-orb r-orb-${t}"/>`);
     const [x, y] = pol(RAIO_TIER[t], -Math.PI / 2);
     partes.push(`<g class="r-tl"><circle cx="${f1(x)}" cy="${f1(y)}" r="15"/><text x="${f1(x)}" y="${f1(y + 6)}" text-anchor="middle">${t}</text></g>`);
   }
-  if (custo.length) partes.push(`<circle cx="${CX}" cy="${CY}" r="${R_CUSTO}" class="r-orb r-orb-custo"/>`);
-  partes.push(`<text class="r-centro" x="${CX}" y="${CY + 4}" text-anchor="middle">${visiveis.length}</text><text class="r-centro2" x="${CX}" y="${CY + 34}" text-anchor="middle">${ver === "custo" ? "na camada custo" : ver === "brasil" ? "na camada Brasil" : ver === "bia" ? "da Bia" : "frascos"}</text>`);
+  partes.push(`<text class="r-centro" x="${CX}" y="${CY + 4}" text-anchor="middle">${visiveis.length}</text><text class="r-centro2" x="${CX}" y="${CY + 34}" text-anchor="middle">${ver === "custo" ? "custo" : ver === "brasil" ? "Brasil" : ver === "bia" ? "da Bia" : "frascos"}</text>`);
   if (verGaps) for (const g of gaps) {
     const mid = -Math.PI / 2 + (idx[g.arquetipo] + 0.5) * SEG;
     const [x, y] = pol((R_IN + R_OUT) / 2, mid);
@@ -70,27 +70,20 @@ export function rodaSVG({ frascos, arquetipos, gaps, verGaps, usosPor, ver = "tu
   };
   for (const a of arquetipos) {
     const i = idx[a.nome];
-    const doArq = grade.filter(f => f.arquetipo === a.nome);
     for (const t of TIERS) {
-      const fila = doArq.filter(f => f.tier === t).sort((x, y) => x.nome.localeCompare(y.nome));
+      // grade primeiro, depois custo e Brasil, todos na órbita do tier; órbita cheia: duas fileiras e bolas menores
+      const fila = visiveis.filter(f => f.arquetipo === a.nome && f.tier === t)
+        .sort((x, y) => camadaOrdem(x) - camadaOrdem(y) || x.nome.localeCompare(y.nome));
+      const cheia = fila.length > 4, margem = cheia ? 0.08 : 0.13;
       fila.forEach((f, k) => {
-        const ang = -Math.PI / 2 + i * SEG + SEG * 0.13 + SEG * 0.74 * ((k + 0.5) / fila.length);
-        const r = RAIO_TIER[t] + (fila.length > 3 ? (k % 2 ? -13 : 13) : 0);
-        const [x, y] = pol(r, ang);
-        partes.push(ponto(f, a, i, x, y, 12, 1, i * 40 + TIERS.indexOf(t) * 90 + k * 25));
+        const ang = -Math.PI / 2 + i * SEG + SEG * margem + SEG * (1 - 2 * margem) * ((k + 0.5) / fila.length);
+        const r = RAIO_TIER[t] + (fila.length > 3 ? (k % 2 ? -1 : 1) * (cheia ? 11 : 13) : 0);
+        const [x, y] = pol(r, ang), vazado = f.camada === "custo";
+        partes.push(ponto(f, a, i, x, y, (cheia ? 10 : 12) - (vazado ? 2 : 0), vazado || cheia ? 0.5 : 1, i * 40 + TIERS.indexOf(t) * 90 + k * 25));
       });
     }
-    // camada custo: anel próprio, círculos vazados pontilhados (menores; crescem um pouco com o uso)
-    const filaC = custo.filter(f => f.arquetipo === a.nome).sort((x, y) => x.nome.localeCompare(y.nome));
-    const duas = filaC.length > 3, porFila = duas ? Math.ceil(filaC.length / 2) : filaC.length;   // muitos: duas fileiras
-    filaC.forEach((f, k) => {
-      const col = duas ? Math.floor(k / 2) : k;
-      const ang = -Math.PI / 2 + i * SEG + SEG * 0.08 + SEG * 0.84 * ((col + 0.5) / porFila);
-      const [x, y] = pol(R_CUSTO + (duas ? (k % 2 ? 10 : -10) : 0), ang);
-      partes.push(ponto(f, a, i, x, y, duas ? 8 : 10, 0.4, i * 40 + 400 + k * 25));
-    });
   }
-  return `<svg class="roda" id="roda" viewBox="-30 -30 960 960" role="img" aria-label="Roda dos 16 arquétipos: cada ponto é um frasco, órbita externa = tier S; camada custo em círculos pontilhados num anel interno">${partes.join("")}</svg>`;
+  return `<svg class="roda" id="roda" viewBox="-30 -30 960 960" role="img" aria-label="Roda dos 16 arquétipos: cada ponto é um frasco, órbita externa = tier S; camada custo em círculos pontilhados e Brasil em tracejados, na órbita do próprio tier">${partes.join("")}</svg>`;
 }
 
 export function telaRoda({ frascos, arquetipos, gaps, verGaps, usosPor, ver = "tudo" }) {
@@ -103,7 +96,7 @@ export function telaRoda({ frascos, arquetipos, gaps, verGaps, usosPor, ver = "t
       `<button role="tab" data-roda-ver="${v}" aria-selected="${ver === v}">${r}${conta[v] ? `<small>${conta[v]}</small>` : ""}</button>`).join("")}</div>` : ""}
     ${rodaSVG({ frascos, arquetipos, gaps, verGaps, usosPor, ver })}
     <div class="roda-prev" id="rodaPrev" hidden></div>
-    <div class="roda-legenda"><span>Passe o dedo ou o mouse sobre as bolas</span><span>Toque na prévia para abrir a ficha</span>${ver !== "custo" && ver !== "brasil" ? "<span>Órbita externa = tier S · bola maior = mais usado em 30 dias</span>" : ""}${["tudo", "custo"].includes(ver) && conta.custo ? "<span>Círculo pontilhado = camada custo (academia/corrida)</span>" : ""}${["tudo", "brasil"].includes(ver) && conta.brasil ? "<span>Círculo tracejado = camada Brasil</span>" : ""}${ver === "bia" ? "<span>Frascos da Bia: fora do playbook, duelo e ranking</span>" : ""}</div>
+    <div class="roda-legenda"><span>Passe o dedo ou o mouse sobre as bolas</span><span>Toque na prévia para abrir a ficha</span><span>Órbita externa = tier S · bola maior = mais usado em 30 dias</span>${["tudo", "custo"].includes(ver) && conta.custo ? "<span>Círculo pontilhado = camada custo (academia/corrida)</span>" : ""}${["tudo", "brasil"].includes(ver) && conta.brasil ? "<span>Círculo tracejado = camada Brasil</span>" : ""}${ver === "bia" ? "<span>Frascos da Bia: fora do playbook, duelo e ranking</span>" : ""}</div>
     <div class="linha-flex" style="justify-content:center"><button class="chip" data-acao="ver-gaps" aria-pressed="${verGaps}">${verGaps ? "Ocultar gaps" : "Mostrar gaps"}</button></div>
     ${verGaps ? `<ul class="gaps">${gaps.map(g => `<li><span class="gap-n">${g.n}</span><b>${esc(g.gap)}</b> · ${esc(g.arquetipo)} · <span class="nota">${esc(g.status)}</span></li>`).join("")}</ul>` : ""}
   </div>`;
